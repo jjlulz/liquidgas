@@ -1,0 +1,42 @@
+name: iOS 12 rootful build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        uses: actions/checkout@v4
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+
+      - name: Install SDK and tools
+        run: |
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks-tmp
+          git -C sdks-tmp sparse-checkout set iPhoneOS16.5.sdk
+          mkdir -p theos/sdks
+          mv sdks-tmp/iPhoneOS16.5.sdk theos/sdks/
+          brew install ldid make
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Build iOS 12 package (arm64, no backboardd)
+        run: ./release.sh
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquidass-ios12-rootful
+          path: packages/ios12/*.deb
+          if-no-files-found: error
