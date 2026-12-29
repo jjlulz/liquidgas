@@ -1,6 +1,5 @@
 TARGET := iphone:clang:latest:12.0
 ARCHS := arm64
-THEOS_PACKAGE_SCHEME := rootful
 THEOS_OBJ_DIR_NAME := obj/ios12
 THEOS_STAGING_DIR_NAME := _/ios12
 THEOS_PACKAGE_DIR_NAME := packages/ios12
