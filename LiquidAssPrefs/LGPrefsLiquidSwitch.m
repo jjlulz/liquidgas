@@ -128,7 +128,9 @@ static const CGSize kLGSwitchExpandedThumbSize = {58.0, 38.333};
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
-    if (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) return;
+    if (@available(iOS 13.0, *)) {
+        if (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) return;
+    }
     [self updateMaterialColors];
     [self updateVisuals];
 }

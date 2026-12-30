@@ -54,8 +54,32 @@ UIStackView *LGMakeStack(UILayoutConstraintAxis axis, CGFloat spacing, NSArray<U
     stack.spacing = spacing;
     return stack;
 }
-UIImageView *LGMakeSymbol(NSString *name, UIImageSymbolConfiguration *configuration, UIColor *color) {
-    UIImageView *view = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:name withConfiguration:configuration]];
+id LGMakeSymbolConfiguration(CGFloat pointSize, NSInteger weight) {
+    if (@available(iOS 13.0, *)) {
+        Class cls = NSClassFromString(@"UIImageSymbolConfiguration");
+        SEL selector = NSSelectorFromString(@"configurationWithPointSize:weight:");
+        if (cls && [cls respondsToSelector:selector]) {
+            IMP implementation = [cls methodForSelector:selector];
+            id (*send)(id, SEL, CGFloat, NSInteger) = (void *)implementation;
+            return send(cls, selector, pointSize, weight);
+        }
+    }
+    return nil;
+}
+
+UIImage *LGSystemSymbolImage(NSString *name, id configuration) {
+    if (@available(iOS 13.0, *)) {
+        SEL selector = NSSelectorFromString(@"systemImageNamed:withConfiguration:");
+        if ([UIImage respondsToSelector:selector]) {
+            IMP implementation = [UIImage methodForSelector:selector];
+            UIImage *(*send)(id, SEL, id, id) = (void *)implementation;
+            return send(UIImage.class, selector, name, configuration);
+        }
+    }
+    return nil; // iOS 12 has no SF Symbols; callers must tolerate a missing glyph.
+}
+UIImageView *LGMakeSymbol(NSString *name, id configuration, UIColor *color) {
+    UIImageView *view = [[UIImageView alloc] initWithImage:LGSystemSymbolImage(name, configuration)];
     view.translatesAutoresizingMaskIntoConstraints = NO;
     view.tintColor = color;
     view.contentMode = UIViewContentModeScaleAspectFit;
@@ -365,7 +389,7 @@ UIView *LGMakeNavCardGlyphView(NSString *symbolName, UIColor *tintColor) {
     container.translatesAutoresizingMaskIntoConstraints = NO;
     LGSize(container, 20.0, 20.0);
     BOOL stacked = [symbolName isEqualToString:@"lg.lockscreen.stacked"];
-    UIImageView *glyph = LGMakeSymbol(stacked ? @"iphone" : symbolName, [UIImageSymbolConfiguration configurationWithPointSize:stacked ? 17.0 : 16.0 weight:UIImageSymbolWeightSemibold], tintColor);
+    UIImageView *glyph = LGMakeSymbol(stacked ? @"iphone" : symbolName, LGMakeSymbolConfiguration(stacked ? 17.0 : 16.0, 6), tintColor);
     [container addSubview:glyph];
     [glyph.centerXAnchor constraintEqualToAnchor:container.centerXAnchor constant:stacked ? -1.0 : 0.0].active = YES;
     [glyph.centerYAnchor constraintEqualToAnchor:container.centerYAnchor].active = YES;
@@ -378,7 +402,7 @@ UIView *LGMakeNavCardGlyphView(NSString *symbolName, UIColor *tintColor) {
     badge.layer.cornerRadius = 7.0;
     badge.layer.cornerCurve = kCACornerCurveContinuous;
     LGSize(badge, 14.0, 14.0);
-    UIImageView *lock = LGMakeSymbol(@"lock.fill", [UIImageSymbolConfiguration configurationWithPointSize:8.0 weight:UIImageSymbolWeightBold], tintColor);
+    UIImageView *lock = LGMakeSymbol(@"lock.fill", LGMakeSymbolConfiguration(8.0, 9), tintColor);
     [container addSubview:badge];
     [badge addSubview:lock];
     [NSLayoutConstraint activateConstraints:@[
@@ -403,7 +427,7 @@ UIView *LGMakeSectionDivider(void) {
 NSArray<UIBarButtonItem *> *LGMakeMenuItems(id target) {
     UIBarButtonItem *respring = [[UIBarButtonItem alloc] initWithTitle:LGLocalized(@"prefs.button.respring") style:UIBarButtonItemStylePlain
                                                                 target:target action:@selector(handleRespringPressed)];
-    UIBarButtonItem *reset = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.counterclockwise"] style:UIBarButtonItemStylePlain
+    UIBarButtonItem *reset = [[UIBarButtonItem alloc] initWithImage:LGSystemSymbolImage(@"arrow.counterclockwise", nil) style:UIBarButtonItemStylePlain
                                                              target:target action:@selector(handleResetPressed)];
     reset.accessibilityLabel = LGLocalized(@"prefs.button.reset");
     return @[ respring, reset ];

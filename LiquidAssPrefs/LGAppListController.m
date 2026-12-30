@@ -255,7 +255,7 @@ static NSArray<NSDictionary *> *LGAppListApplications(void) {
         @try {
             if ([imageClass respondsToSelector:selector]) icon = ((UIImage * (*)(id, SEL, NSString *, int, CGFloat)) objc_msgSend)(imageClass, selector, identifier, 0, LGMainScreen().scale);
         } @catch (__unused NSException *exception) {}
-        icon = icon ?: [UIImage systemImageNamed:@"app.fill"];
+        icon = icon ?: LGSystemSymbolImage(@"app.fill", nil);
         if (icon) {
             UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(36, 36)];
             UIImage *source = icon;

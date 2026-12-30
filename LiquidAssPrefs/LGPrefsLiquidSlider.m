@@ -160,7 +160,9 @@ void LGStyleLiquidThumbs(UIView *thumb, UIView *glass, BOOL dark) {
     self.trackBackgroundView = [UIView new];
     self.magneticFillView = [UIView new];
     self.magneticFillView.clipsToBounds = YES;
-    self.trackBackgroundView.layer.cornerCurve = self.magneticFillView.layer.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 13.0, *)) {
+        self.trackBackgroundView.layer.cornerCurve = self.magneticFillView.layer.cornerCurve = kCACornerCurveContinuous;
+    }
     self.glassThumbView = [[LGSelectionLensView alloc] initWithFrame:CGRectZero groupName:nil filterType:LGFilterTypeForHostPrefix(@"PrefsSlider")];
     self.contractionBlurView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleProminent]];
     self.contractionBlurView.clipsToBounds = YES;
@@ -212,7 +214,9 @@ void LGStyleLiquidThumbs(UIView *thumb, UIView *glass, BOOL dark) {
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
-    if (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) return;
+    if (@available(iOS 13.0, *)) {
+        if (![self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) return;
+    }
     [self updateThumbMaterialColors];
     [self updateThumbFrame];
 }

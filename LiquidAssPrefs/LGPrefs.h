@@ -113,7 +113,9 @@ UIView *LGMakeAboutContentView(UIViewController *controller, NSBundle *bundle, N
 
 UILabel *LGMakeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color, NSInteger lines);
 UIStackView *LGMakeStack(UILayoutConstraintAxis axis, CGFloat spacing, NSArray<UIView *> *views);
-UIImageView *LGMakeSymbol(NSString *name, UIImageSymbolConfiguration *configuration, UIColor *color);
+id LGMakeSymbolConfiguration(CGFloat pointSize, NSInteger weight);
+UIImage *LGSystemSymbolImage(NSString *name, id configuration);
+UIImageView *LGMakeSymbol(NSString *name, id configuration, UIColor *color);
 UIButton *LGMakeRowButton(UIView *body);
 void LGSize(UIView *view, CGFloat width, CGFloat height);
 // pins all edges

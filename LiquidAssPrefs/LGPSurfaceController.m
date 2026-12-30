@@ -29,7 +29,7 @@ static UIImageView *LGMakeChevron(void) {
     return chevron;
 }
 static void LGSetMenuButtonTitle(UIButton *button, NSString *title, UIColor *color) {
-    UIImage *image = [UIImage systemImageNamed:@"chevron.down"];
+    UIImage *image = LGSystemSymbolImage(@"chevron.down", nil);
     if (@available(iOS 15.0, *)) {
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
         config.title = title;
@@ -471,12 +471,12 @@ static void LGRestartAssistiveTouchDaemon(void) {
     _scrollTopGlass.userInteractionEnabled = NO;
     _scrollTopGlass.layer.cornerRadius = 22.0;
     LGPin(_scrollTopGlass, container, 0.0, 0.0, 0.0);
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:14.0 weight:UIImageSymbolWeightSemibold];
+    id config = LGMakeSymbolConfiguration(14.0, 6);
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:LGLocalized(@"prefs.button.go_to_top") forState:UIControlStateNormal];
     [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
-    [button setImage:[UIImage systemImageNamed:@"chevron.up" withConfiguration:config] forState:UIControlStateNormal];
+    [button setImage:LGSystemSymbolImage(@"chevron.up", config) forState:UIControlStateNormal];
     button.tintColor = [UIColor labelColor];
     button.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
 #pragma clang diagnostic push
@@ -762,29 +762,48 @@ static void LGRestartAssistiveTouchDaemon(void) {
     NSString *key = item[@"key"];
     BOOL isLanguage = [key isEqualToString:kLGPrefsLanguageKey];
     NSString *current = isLanguage ? LGCurrentPrefsLanguageCode() : [LGReadPreferenceObject(key, item[@"default"]) description];
+    NSDictionary *selected = nil;
+    for (NSDictionary *choice in item[@"choices"]) {
+        if ([choice[@"value"] isEqual:current]) { selected = choice; break; }
+    }
+    if (!selected) {
+        for (NSDictionary *choice in item[@"choices"]) {
+            if ([choice[@"value"] isEqual:item[@"default"]]) { selected = choice; break; }
+        }
+    }
+    LGSetMenuButtonTitle(button, selected[@"title"] ?: @"", _accentColor);
+    // UIAlertController is available on iOS 8+, so this control works on iOS 12
+    // without constructing UIMenu/UIAction objects (introduced in iOS 13).
+    objc_setAssociatedObject(button, @selector(configureMenuButton:item:), item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(button, @selector(menuControlBodyForItem:), self, OBJC_ASSOCIATION_ASSIGN);
+    [button removeTarget:nil action:NULL forControlEvents:UIControlEventTouchUpInside];
+    [button addTarget:self action:@selector(handleLegacyMenuButtonPressed:) forControlEvents:UIControlEventTouchUpInside];
+}
+- (void)handleLegacyMenuButtonPressed:(UIButton *)button {
+    NSDictionary *item = objc_getAssociatedObject(button, @selector(configureMenuButton:item:));
+    if (![item isKindOfClass:NSDictionary.class]) return;
+    NSString *key = item[@"key"];
+    BOOL isLanguage = [key isEqualToString:kLGPrefsLanguageKey];
     __weak typeof(self) weakSelf = self;
-    __weak UIButton *weakButton = button;
-    NSString *selectedTitle = nil, *defaultTitle = nil;
-    NSMutableArray<UIMenuElement *> *actions = [NSMutableArray array];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:item[@"title"] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     for (NSDictionary *choice in item[@"choices"]) {
         NSString *value = choice[@"value"], *title = choice[@"title"];
-        if (!selectedTitle && [value isEqual:current]) selectedTitle = title;
-        if (!defaultTitle && [value isEqual:item[@"default"]]) defaultTitle = title;
         if (!value.length || !title.length) continue;
-        UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__unused UIAction *sender) {
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             if (isLanguage) LGSetCurrentPrefsLanguageCode(value);
             else LGWritePreferenceObject(key, value);
             typeof(self) strongSelf = weakSelf;
-            if (!strongSelf || !weakButton) return;
-            [strongSelf configureMenuButton:weakButton item:item];
+            if (!strongSelf) return;
+            [strongSelf configureMenuButton:button item:item];
             if ([item[@"reload_on_change"] boolValue]) [strongSelf updateVisibleValueControlledItemsAnimated:YES];
             [strongSelf updateApplyBarAnimated:YES];
-        }];
-        action.state = [value isEqualToString:current] ? UIMenuElementStateOn : UIMenuElementStateOff;
-        [actions addObject:action];
+        }]];
     }
-    LGSetMenuButtonTitle(button, selectedTitle ?: defaultTitle ?: @"", _accentColor);
-    LGSetButtonPrimaryMenu(button, [UIMenu menuWithTitle:@"" children:actions]);
+    [sheet addAction:[UIAlertAction actionWithTitle:LGLocalized(@"prefs.button.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    UIPopoverPresentationController *popover = sheet.popoverPresentationController;
+    popover.sourceView = button;
+    popover.sourceRect = button.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 - (UIView *)menuControlBodyForItem:(NSDictionary *)item {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -851,8 +870,8 @@ static void LGRestartAssistiveTouchDaemon(void) {
     objc_setAssociatedObject(valueLabel, kLGPanelItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIButton *infoButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIImageSymbolConfiguration *infoConfig = [UIImageSymbolConfiguration configurationWithPointSize:14.0 weight:UIImageSymbolWeightSemibold];
-    [infoButton setImage:[UIImage systemImageNamed:@"info.circle" withConfiguration:infoConfig] forState:UIControlStateNormal];
+    id infoConfig = LGMakeSymbolConfiguration(14.0, 6);
+    [infoButton setImage:LGSystemSymbolImage(@"info.circle", infoConfig) forState:UIControlStateNormal];
     infoButton.tintColor = UIColor.tertiaryLabelColor;
     objc_setAssociatedObject(infoButton, kLGInfoButtonKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     LGSize(infoButton, 18.0, 18.0);
