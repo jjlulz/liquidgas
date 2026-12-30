@@ -13,7 +13,7 @@ liquidass_FILES = $(abspath Tweak.x) \
                   $(wildcard Hooks/*.x) $(wildcard Hooks/Clock/*.x) $(wildcard Hooks/Clock/*.m) \
                   $(wildcard LiquidAssPrefs/LGPrefsLiquid*.m) $(abspath LiquidAssPrefs/LGDiagnosticsExport.m) \
                   $(wildcard Shared/*.[xm]) $(abspath Shared/LGClockEditorField.mm)
-liquidass_CFLAGS = -fobjc-arc -include $(THEOS_PROJECT_DIR)/Shared/LGIOS12Compat.h \
+liquidass_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unguarded-availability-new -include $(THEOS_PROJECT_DIR)/Shared/LGIOS12Compat.h \
                    -DLG_PACKAGE_VERSION='@"$(shell sed -n 's/^Version: //p' control | head -n 1)"'
 liquidass_CCFLAGS = -std=c++17 -Wno-error=#warnings
 liquidass_USE_MODULES = 0

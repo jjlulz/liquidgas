@@ -5,10 +5,27 @@ static void *kLGSettingsSearchPinnedKey = &kLGSettingsSearchPinnedKey;
 static NSHashTable *sLGSettingsSearchFooters;
 
 @class LGSettingsSearchFooter;
+
+static UITextField *LGSettingsSearchTextField(UISearchBar *searchBar) {
+    if (!searchBar) return nil;
+    if (@available(iOS 13.0, *)) return searchBar.searchTextField;
+    NSMutableArray<UIView *> *pending = [NSMutableArray arrayWithArray:searchBar.subviews ?: @[]];
+    while (pending.count) {
+        UIView *view = pending.lastObject;
+        [pending removeLastObject];
+        if ([view isKindOfClass:UITextField.class]) return (UITextField *)view;
+        [pending addObjectsFromArray:view.subviews ?: @[]];
+    }
+    return nil;
+}
+
 static UIImage *LGSettingsSearchIcon(NSString *name, CGFloat size) {
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightRegular];
-    return [[UIImage systemImageNamed:name withConfiguration:config] imageWithTintColor:UIColor.blackColor
-        renderingMode:UIImageRenderingModeAlwaysOriginal];
+    if (@available(iOS 13.0, *)) {
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightRegular];
+        return [[UIImage systemImageNamed:name withConfiguration:config] imageWithTintColor:UIColor.blackColor
+            renderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
+    return nil;
 }
 
 static NSString *LGUIKitString(NSString *key) {
@@ -75,7 +92,7 @@ static UIScrollView *LGSettingsSearchScrollView(UIView *view, NSUInteger depth) 
         searchBar.showsBookmarkButton = YES;
         [searchBar setImage:LGSettingsSearchIcon(@"mic", 20.0)
             forSearchBarIcon:UISearchBarIconBookmark state:UIControlStateNormal];
-        searchBar.searchTextField.rightView.accessibilityLabel = LGUIKitString(@"Dictate");
+        LGSettingsSearchTextField(searchBar).rightView.accessibilityLabel = LGUIKitString(@"Dictate");
     }
     self.pill = [[LGSearchPillView alloc] initWithSearchBar:searchBar];
     self.closeButton = [[LGButtonView alloc] initWithFrame:CGRectMake(0.0, 0.0, 48.0, 48.0)
@@ -121,7 +138,7 @@ static UIScrollView *LGSettingsSearchScrollView(UIView *view, NSUInteger depth) 
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         LGSettingsSearchFooter *footer = weakSelf;
-        if (!footer.pill.searchBar.searchTextField.isFirstResponder) return;
+        if (!LGSettingsSearchTextField(footer.pill.searchBar).isFirstResponder) return;
         [footer.owner.navigationController.view layoutIfNeeded];
         footer.controller.active = YES;
         [footer queueUpdate];
@@ -138,7 +155,7 @@ static UIScrollView *LGSettingsSearchScrollView(UIView *view, NSUInteger depth) 
     [searchBar becomeFirstResponder];
     __weak UISearchBar *weakSearchBar = searchBar;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!weakSearchBar.searchTextField.isFirstResponder) return;
+        if (!LGSettingsSearchTextField(weakSearchBar).isFirstResponder) return;
         Class dictationClass = NSClassFromString(@"UIDictationController");
         SEL shared = NSSelectorFromString(@"sharedInstance");
         SEL start = NSSelectorFromString(@"startDictation");
@@ -193,7 +210,7 @@ static UIScrollView *LGSettingsSearchScrollView(UIView *view, NSUInteger depth) 
     if (presented && presented != self.controller) visible = NO;
     self.pill.hidden = !visible;
     self.fade.hidden = !visible;
-    BOOL editing = self.controller.active || self.pill.searchBar.searchTextField.isFirstResponder;
+    BOOL editing = self.controller.active || LGSettingsSearchTextField(self.pill.searchBar).isFirstResponder;
     self.closeButton.hidden = !visible || !editing;
     if (visible) {
         self.window = window;
@@ -225,7 +242,7 @@ static UIScrollView *LGSettingsSearchScrollView(UIView *view, NSUInteger depth) 
             ? UIColor.clearColor : UIColor.secondarySystemGroupedBackgroundColor;
         [self.pill setNeedsLayout];
         if (self.pill.searchBar.showsBookmarkButton)
-            self.pill.searchBar.searchTextField.rightView.accessibilityLabel = LGUIKitString(@"Dictate");
+            LGSettingsSearchTextField(self.pill.searchBar).rightView.accessibilityLabel = LGUIKitString(@"Dictate");
         CGRect fade = [host convertRect:LGSearchPillBottomFadeFrame(column, search) fromView:window];
         self.fade.bounds = CGRectMake(0.0, 0.0, fade.size.width, fade.size.height);
         self.fade.center = CGPointMake(CGRectGetMidX(fade), CGRectGetMidY(fade));

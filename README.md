@@ -1,61 +1,49 @@
+# Liquid (Gl)ass — iOS 12 port
 
+This repository contains an iOS 12 compatibility port of Liquid (Gl)ass. The port
+targets **iOS 12.0–12.x**, **arm64**, and uses the latest available Theos
+iPhoneOS SDK while retaining an iOS 12 deployment target.
 
-# Liquid (Gl)ass
-This tweak is incomplete, issues WILL happen.
+## Backboardd scope
 
-Nightly builds that contains the bleeding edge changes are available [here](https://github.com/winaviation-tweaks/liquidass/releases/tag/nightly)
+This port does **not** build, package, or inject a tweak into `backboardd`.
+The main `liquidass.plist` filter targets SpringBoard only. No backboardd
+dylib or backboardd injection plist is part of this source archive. Some shared
+source retains process-detection and diagnostic-path names for compatibility;
+those references do not install or inject code into backboardd.
 
 ## Building
 
-The backboardd component is included as a prebuilt dylib, its source is not part of this repository.
+Set `THEOS` to your Theos directory. The project Makefiles select the latest
+available iPhoneOS SDK, set the deployment target to iOS 12.0, and build arm64.
 
-```
-Usage: ./release.sh [modern|legacy] [rootless|rootful|roothide] [a1|a2|a3] [c0|c1]
+Build the main SpringBoard tweak:
 
-  modern                  iOS 14 and newer
-  legacy                  iOS 13
-
-  a1                      arm64-only
-  a2                      arm64e-only
-  a3                      arm64 and arm64e
-
-  c0                      non-clean build
-  c1                      clean build
-
-Examples: 
-  Building for iOS 15+, clean: ./release.sh modern rootless a3 c1
-  Building for iOS 14, non-clean: ./release.sh modern rootful a3 c0
-  Building for iOS 13, arm64e-only and clean: ./release.sh legacy rootful a2 c1
+```sh
+./release.sh
 ```
 
-Notes:
+The repository also contains separate Makefiles for `LiquidAssPrefs`,
+`LiquidAssSettings`, and `LiquidAssRWB`. They are **not aggregated into the
+main `liquidass` package by the current root Makefile or release script**.
+Their package-control/staging integration needs to be handled separately
+before distributing them as installable packages. `LiquidAssRWB` contains
+newer widget-host hooks and is not required for the core iOS 12 SpringBoard
+tweak.
 
-- For `roothide` to work, you need the Theos roothide fork, run the following command to install it:
-`bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)"`
+The Metal shader sources are staged with the main tweak. The Metal renderer
+uses a captured backdrop image and falls back to a translucent view if Metal
+or pipeline creation is unavailable. It is a separate renderer path; the
+existing SpringBoard dock hook is not automatically switched to this renderer.
 
-- Building `arm64e` on Linux is not supported unless you get around it somehow.
+## Validation
 
-## Localization
+The project includes localization validation:
 
+```sh
+ruby tools/localizations.rb validate
 ```
-Usage: tools/localizations.rb COMMAND [PATH]
 
-  validate                 check localization keys against source
-  clean                    remove keys absent from source
-  sync                     add missing locale keys using english values
-  export-template [PATH]   export active english strings to PATH, or stdout
-```
-
-## Donation
-I only accept crypto for now, wallet addreses:
-```
-BTC: bc1qlv830emqsffqslns2e3kglkgcdnlag0nfnyj4k
-ETH: 0x6245EF47c749D1b5c2830b145cB943a8aD826bea 
-LTC: ltc1q7j6vlgvymxdtwm46u0n22h7m4890cexfp22vfm 
-DOGE: D76nuR1HWSymSLhFYYhkfpc4JHg1HjvgWD 
-SOL: F1rH3PSMHFHXbGLGQiWXGLRaahfYoVULUwhsvrewM37W
-TRX: TVuW2KcYBMcr2VAMhYVqYmoT15N3MbZ8eX 
-USDC (Polygon): 0x6245EF47c749D1b5c2830b145cB943a8aD826bea 
-USDT (Tron/trc-20): TVuW2KcYBMcr2VAMhYVqYmoT15N3MbZ8eX 
-```
-Contact me if you don't see your desired cryptocurrency.
+A successful static audit or CI compile does not replace testing on an iOS 12
+device. Private SpringBoard APIs and rendering behavior still require device
+testing.

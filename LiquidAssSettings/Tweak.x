@@ -469,11 +469,13 @@ static LGSettingsSearchFooter *LGSearchFooterFor(UIViewController *owner) {
     %orig;
     if (!gLGSettingsControlsEnabled) return;
 
-    CGFloat wanted = kLGSidebarWidth;
-    if (self.minimumPrimaryColumnWidth > wanted)
-        self.minimumPrimaryColumnWidth = wanted;
-    if (fabs(self.maximumPrimaryColumnWidth - wanted) > 0.5)
-        self.maximumPrimaryColumnWidth = wanted;
+    if (@available(iOS 14.0, *)) {
+        CGFloat wanted = kLGSidebarWidth;
+        if (self.minimumPrimaryColumnWidth > wanted)
+            self.minimumPrimaryColumnWidth = wanted;
+        if (fabs(self.maximumPrimaryColumnWidth - wanted) > 0.5)
+            self.maximumPrimaryColumnWidth = wanted;
+    }
 }
 
 %end
@@ -549,7 +551,7 @@ static CGRect LGIPadSearchFieldFrame(UITextField *field, CGRect frame, NSMutable
 }
 
 static void LGStyleIPadSearchBar(UISearchBar *search) {
-    UITextField *field = search.searchTextField;
+    UITextField *field = LGSettingsSearchTextField(search);
     NSMutableDictionary *state = objc_getAssociatedObject(field, kLGIPadSearchStyleKey);
     LGBlurView *blur = state[@"blur"];
     BOOL enabled = gLGSettingsControlsEnabled &&
@@ -639,11 +641,14 @@ static void LGStyleIPadSearchBar(UISearchBar *search) {
         blur = [[LGBlurView alloc] initWithFrame:field.bounds blurRadius:14.0];
         blur.userInteractionEnabled = NO;
         blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        blur.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
-            return traits.userInterfaceStyle == UIUserInterfaceStyleDark
-                ? [UIColor colorWithWhite:1.0 alpha:0.06]
-                : [UIColor colorWithWhite:0.0 alpha:0.035];
-        }];
+        if (@available(iOS 13.0, *)) {
+            blur.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+                return LGTraitsAreDark(traits) ? [UIColor colorWithWhite:1.0 alpha:0.06]
+                                               : [UIColor colorWithWhite:0.0 alpha:0.035];
+            }];
+        } else {
+            blur.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.035];
+        }
         [field insertSubview:blur atIndex:0];
         state[@"blur"] = blur;
     }
