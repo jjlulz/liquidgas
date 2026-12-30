@@ -276,7 +276,7 @@ void LGSetBarButtonGroupingEnabled(UIView *view, BOOL enabled);
 
 @end
 
-void LGSetButtonPrimaryMenu(UIButton *button, UIMenu *menu);
+void LGSetButtonPrimaryMenu(UIButton *button, id menu);
 
 void LGAddControlHandler(UIControl *control, UIControlEvents events,
                          void (^handler)(__kindof UIControl *sender));
