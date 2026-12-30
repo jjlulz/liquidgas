@@ -134,7 +134,9 @@ static inline CGFloat LGLensSpringStep(CGFloat current, CGFloat target, CGFloat 
 }
 
 static inline BOOL LGTraitsAreDark(UITraitCollection *traits) {
-    return traits.userInterfaceStyle == UIUserInterfaceStyleDark;
+    if (@available(iOS 13.0, *))
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark;
+    return NO;
 }
 
 // formerly LGLiveBackdropView.h

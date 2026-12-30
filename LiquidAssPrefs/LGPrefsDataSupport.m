@@ -263,12 +263,24 @@ BOOL LGPrefsItemIsVisible(NSDictionary *item) {
 #pragma mark - Glass settings for one host
 
 static BOOL LGDockDefaultsToNoSpecular(void) {
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:UIWindowScene.class] || scene.activationState != UISceneActivationStateForegroundActive) continue;
-        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+    UIApplication *application = UIApplication.sharedApplication;
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in application.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class] ||
+                scene.activationState != UISceneActivationStateForegroundActive) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if (!window.isKeyWindow) continue;
+                return window.safeAreaInsets.top <= 20.0 && window.safeAreaInsets.bottom <= 0.0;
+            }
+        }
+    } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        for (UIWindow *window in application.windows) {
             if (!window.isKeyWindow) continue;
             return window.safeAreaInsets.top <= 20.0 && window.safeAreaInsets.bottom <= 0.0;
         }
+#pragma clang diagnostic pop
     }
     return NO;
 }

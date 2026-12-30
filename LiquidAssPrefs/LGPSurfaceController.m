@@ -915,7 +915,10 @@ static void LGRestartAssistiveTouchDaemon(void) {
     NSString *key = item[@"key"], *fallback = item[@"default"];
     id stored = LGReadPreferenceObject(key, fallback);
     UILabel *valueLabel = LGMakeLabel([stored isKindOfClass:NSString.class] && [stored length] ? stored : fallback, 15.0, UIFontWeightSemibold, _accentColor, 1);
-    valueLabel.font = [UIFont monospacedSystemFontOfSize:15.0 weight:UIFontWeightSemibold];
+    if (@available(iOS 13.0, *))
+        valueLabel.font = [UIFont monospacedSystemFontOfSize:15.0 weight:UIFontWeightSemibold];
+    else
+        valueLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
     valueLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [valueLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [valueLabel.widthAnchor constraintLessThanOrEqualToConstant:150.0].active = YES;

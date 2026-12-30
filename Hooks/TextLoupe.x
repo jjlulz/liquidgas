@@ -253,7 +253,7 @@ static BOOL loupeSetTextOnly(UIView *loupe, UIView *holder, BOOL on) {
 }
 
 static BOOL loupeIsDark(UIView *loupe) {
-    return loupe.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    return LGTraitsAreDark(loupe.traitCollection);
 }
 
 static void loupeSetFrost(UIView *loupe, UIView *container, BOOL on) {

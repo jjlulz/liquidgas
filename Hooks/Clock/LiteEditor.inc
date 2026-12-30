@@ -53,9 +53,13 @@ static CGFloat LGClockLiteFooterHeight(NSString *text, CGFloat width) {
 @implementation LGClockLiteFontController
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    UIBlurEffectStyle blurStyle = UIBlurEffectStyleDark;
+    if (@available(iOS 13.0, *)) {
+        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        blurStyle = UIBlurEffectStyleSystemThinMaterialDark;
+    }
     UIVisualEffectView *background = [[UIVisualEffectView alloc] initWithEffect:
-        [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark]];
+        [UIBlurEffect effectWithStyle:blurStyle]];
     background.frame = self.view.bounds;
     background.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:background];

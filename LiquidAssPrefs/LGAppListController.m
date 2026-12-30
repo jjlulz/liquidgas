@@ -97,7 +97,9 @@ static NSArray<NSDictionary *> *LGAppListApplications(void) {
     [super viewDidLoad];
     LGApplyNavigationBarAppearance(self.navigationItem);
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    UITableViewStyle tableStyle = UITableViewStyleGrouped;
+    if (@available(iOS 13.0, *)) tableStyle = UITableViewStyleInsetGrouped;
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:tableStyle];
     self.tableView.delegate = self;
     self.tableView.dataSource = self;
     LGPin(self.tableView, self.view, 0.0, 0.0, 0.0);
@@ -133,7 +135,9 @@ static NSArray<NSDictionary *> *LGAppListApplications(void) {
     ]];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.definesPresentationContext = YES;
-    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    UIActivityIndicatorViewStyle spinnerStyle = UIActivityIndicatorViewStyleGray;
+    if (@available(iOS 13.0, *)) spinnerStyle = UIActivityIndicatorViewStyleMedium;
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:spinnerStyle];
     [spinner startAnimating];
     self.tableView.backgroundView = spinner;
     __weak LGAppListController *weakSelf = self;

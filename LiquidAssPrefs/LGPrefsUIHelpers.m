@@ -129,9 +129,13 @@ UIView *LGMakeControlHeader(NSString *title, NSArray<UIView *> *accessories, CGF
     return row;
 }
 static UIColor *LGOverlayColor(CGFloat white, CGFloat alpha, CGFloat darkAlpha) {
-    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
-        return LGTraitsAreDark(traits) ? [UIColor colorWithWhite:1.0 alpha:darkAlpha] : [UIColor colorWithWhite:white alpha:alpha];
-    }];
+    if (@available(iOS 13.0, *)) {
+        return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+            return LGTraitsAreDark(traits) ? [UIColor colorWithWhite:1.0 alpha:darkAlpha]
+                                           : [UIColor colorWithWhite:white alpha:alpha];
+        }];
+    }
+    return [UIColor colorWithWhite:white alpha:alpha];
 }
 static UIButton *LGMakeFilledButton(NSString *titleKey, UIColor *titleColor, UIColor *background, CGFloat fontSize, CGFloat radius) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -146,14 +150,17 @@ static UIButton *LGMakeFilledButton(NSString *titleKey, UIColor *titleColor, UIC
     return button;
 }
 void LGApplyNavigationBarAppearance(UINavigationItem *navigationItem) {
-    UINavigationBarAppearance *appearance = [UINavigationBarAppearance new];
-    [appearance configureWithTransparentBackground];
-    appearance.backgroundColor = UIColor.clearColor;
-    appearance.shadowColor = UIColor.clearColor;
-    navigationItem.standardAppearance = appearance;
-    navigationItem.scrollEdgeAppearance = appearance;
-    navigationItem.compactAppearance = appearance;
-    if (@available(iOS 15.0, *)) { navigationItem.compactScrollEdgeAppearance = appearance; }
+    if (@available(iOS 13.0, *)) {
+        UINavigationBarAppearance *appearance = [UINavigationBarAppearance new];
+        [appearance configureWithTransparentBackground];
+        appearance.backgroundColor = UIColor.clearColor;
+        appearance.shadowColor = UIColor.clearColor;
+        navigationItem.standardAppearance = appearance;
+        navigationItem.scrollEdgeAppearance = appearance;
+        navigationItem.compactAppearance = appearance;
+        if (@available(iOS 15.0, *))
+            navigationItem.compactScrollEdgeAppearance = appearance;
+    }
 }
 void LGInstallScrollableStack(UIViewController *controller, CGFloat topInset, CGFloat stackSpacing, UIScrollView *__strong *scrollViewOut, UIStackView *__strong *stackViewOut) {
     UIScrollView *scrollView = [[UIScrollView alloc] initWithFrame:controller.view.bounds];
@@ -211,7 +218,9 @@ void LGInstallScrollableStack(UIViewController *controller, CGFloat topInset, CG
 
     _title = LGMakeLabel(LGLocalized(@"prefs.apply_bar.title"), 16.0, UIFontWeightSemibold, UIColor.labelColor, 1);
     _subtitle = LGMakeLabel(LGLocalized(@"prefs.apply_bar.subtitle"), 13.0, UIFontWeightRegular, UIColor.secondaryLabelColor, 2);
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    UIActivityIndicatorViewStyle spinnerStyle = UIActivityIndicatorViewStyleGray;
+    if (@available(iOS 13.0, *)) spinnerStyle = UIActivityIndicatorViewStyleMedium;
+    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:spinnerStyle];
     _spinner.color = UIColor.labelColor;
     _savingStack = LGMakeStack(UILayoutConstraintAxisHorizontal, 8.0, @[
         _spinner, LGMakeLabel(LGLocalized(@"prefs.apply_bar.saving"), 15.0, UIFontWeightSemibold, UIColor.labelColor, 1) ]);
@@ -504,7 +513,9 @@ static void LGPresentInputSheet(UIViewController *controller, NSString *title, N
     UIControl *backdrop = [[UIControl alloc] initWithFrame:overlay.bounds];
     backdrop.autoresizingMask = overlay.autoresizingMask;
     [overlay addSubview:backdrop];
-    UIVisualEffectView *panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+    UIBlurEffectStyle panelBlurStyle = UIBlurEffectStyleRegular;
+    if (@available(iOS 13.0, *)) panelBlurStyle = UIBlurEffectStyleSystemMaterial;
+    UIVisualEffectView *panel = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:panelBlurStyle]];
     panel.translatesAutoresizingMaskIntoConstraints = NO;
     panel.layer.cornerRadius = 32.0;
     panel.layer.cornerCurve = kCACornerCurveContinuous;
@@ -578,7 +589,12 @@ static void LGPresentInputSheet(UIViewController *controller, NSString *title, N
 void LGPresentTextInputSheet(UIViewController *controller, NSString *title, NSString *message, NSString *initialText, NSString *placeholder, UIKeyboardType keyboardType, BOOL monospaced, void (^applyBlock)(NSString *text)) {
     if (!controller.view.window) return;
     UITextField *field = [UITextField new];
-    field.font = monospaced ? [UIFont monospacedSystemFontOfSize:15.0 weight:UIFontWeightMedium] : [UIFont systemFontOfSize:17.0 weight:UIFontWeightMedium];
+    if (@available(iOS 13.0, *)) {
+        field.font = monospaced ? [UIFont monospacedSystemFontOfSize:15.0 weight:UIFontWeightMedium]
+                                : [UIFont systemFontOfSize:17.0 weight:UIFontWeightMedium];
+    } else {
+        field.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightMedium];
+    }
     field.textColor = UIColor.labelColor;
     field.text = initialText;
     field.placeholder = placeholder;
@@ -592,7 +608,10 @@ void LGPresentTextInputSheet(UIViewController *controller, NSString *title, NSSt
 static void LGPresentMultilineTextInputSheet(UIViewController *controller, NSString *title, NSString *message, NSString *initialText, NSString *placeholder, void (^applyBlock)(NSString *text)) {
     if (!controller.view.window) return;
     UITextView *textView = [UITextView new];
-    textView.font = [UIFont monospacedSystemFontOfSize:13.0 weight:UIFontWeightMedium];
+    if (@available(iOS 13.0, *))
+        textView.font = [UIFont monospacedSystemFontOfSize:13.0 weight:UIFontWeightMedium];
+    else
+        textView.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
     textView.textColor = UIColor.labelColor;
     textView.textContainerInset = UIEdgeInsetsMake(12.0, 10.0, 12.0, 10.0);
     textView.keyboardType = UIKeyboardTypeASCIICapable;
@@ -678,7 +697,10 @@ static UIView *LGMakeDonationRow(UIViewController *controller, NSString *name, N
     UILabel *nameLabel = LGMakeLabel(name, 16.0, UIFontWeightSemibold, UIColor.labelColor, 0);
     UILabel *networkLabel = LGMakeLabel(network, 12.0, UIFontWeightMedium, UIColor.secondaryLabelColor, 0);
     UILabel *addressLabel = LGMakeLabel(address, 12.0, UIFontWeightRegular, UIColor.tertiaryLabelColor, 1);
-    addressLabel.font = [UIFont monospacedSystemFontOfSize:12.0 weight:UIFontWeightRegular];
+    if (@available(iOS 13.0, *))
+        addressLabel.font = [UIFont monospacedSystemFontOfSize:12.0 weight:UIFontWeightRegular];
+    else
+        addressLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
     addressLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     UIImageView *copyIcon = LGMakeSymbol(@"doc.on.doc", nil, UIColor.tertiaryLabelColor);
     LGSize(copyIcon, 18.0, 18.0);

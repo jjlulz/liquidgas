@@ -8,8 +8,10 @@ static void *kQABackdropKey = &kQABackdropKey;
 static NSHashTable<UIVisualEffectView *> *sQuickActionHosts;
 
 static void setQuickActionsStyle(UIVisualEffectView *fx, UIUserInterfaceStyle style) {
-    fx.overrideUserInterfaceStyle = style;
-    fx.contentView.overrideUserInterfaceStyle = style;
+    if (@available(iOS 13.0, *)) {
+        fx.overrideUserInterfaceStyle = style;
+        fx.contentView.overrideUserInterfaceStyle = style;
+    }
 }
 
 static BOOL isQuickActionsHost(UIView *view) {

@@ -1,9 +1,12 @@
+TARGET := iphone:clang:latest:12.0
+ARCHS := arm64
+
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = LiquidAssRWB
 
 LiquidAssRWB_FILES = $(abspath $(wildcard *.x)) ../Shared/LGSharedSupport.m
-LiquidAssRWB_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)
+LiquidAssRWB_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unguarded-availability-new -I$(THEOS_PROJECT_DIR)
 LiquidAssRWB_FRAMEWORKS = UIKit
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
 LiquidAssRWB_LIBRARIES += roothide

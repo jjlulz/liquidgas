@@ -550,16 +550,18 @@ static void ccUpdateMediaBackdrops(UIView *root, NSUInteger depth) {
 
 static void ccSetMediaGlassStyle(UIView *root, UIUserInterfaceStyle style, NSUInteger depth) {
     if (depth > 8) return;
-    for (UIView *view in root.subviews) {
-        if ([view isKindOfClass:LGLiveBackdropView.class]) {
-            if (!objc_getAssociatedObject(view, kCCMediaOriginalStyleKey)) {
-                objc_setAssociatedObject(view, kCCMediaOriginalStyleKey, @(view.overrideUserInterfaceStyle),
-                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                [sCCMediaGlasses addObject:view];
+    if (@available(iOS 13.0, *)) {
+        for (UIView *view in root.subviews) {
+            if ([view isKindOfClass:LGLiveBackdropView.class]) {
+                if (!objc_getAssociatedObject(view, kCCMediaOriginalStyleKey)) {
+                    objc_setAssociatedObject(view, kCCMediaOriginalStyleKey, @(view.overrideUserInterfaceStyle),
+                                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    [sCCMediaGlasses addObject:view];
+                }
+                if (view.overrideUserInterfaceStyle != style) view.overrideUserInterfaceStyle = style;
+            } else {
+                ccSetMediaGlassStyle(view, style, depth + 1);
             }
-            if (view.overrideUserInterfaceStyle != style) view.overrideUserInterfaceStyle = style;
-        } else {
-            ccSetMediaGlassStyle(view, style, depth + 1);
         }
     }
 }
@@ -568,7 +570,9 @@ static void ccRestoreNowPlayingChanges(void) {
     for (UIView *view in sCCMediaBackdrops.allObjects) ccSetMediaBackdropMasked(view, NO);
     for (UIView *view in sCCMediaGlasses.allObjects) {
         NSNumber *original = objc_getAssociatedObject(view, kCCMediaOriginalStyleKey);
-        if (original) view.overrideUserInterfaceStyle = original.integerValue;
+        if (@available(iOS 13.0, *)) {
+            if (original) view.overrideUserInterfaceStyle = original.integerValue;
+        }
         objc_setAssociatedObject(view, kCCMediaOriginalStyleKey, nil, OBJC_ASSOCIATION_ASSIGN);
     }
     [sCCMediaGlasses removeAllObjects];
@@ -589,7 +593,8 @@ static void ccApplyNowPlayingChanges(UIView *module) {
                 ccFindView(other, NSClassFromString(@"MRUControlCenterView"))) continue;
             UIView *glass = ccFindView(other, LGLiveBackdropView.class);
             if (!glass || glass.hidden) continue;
-            sCCMediaReferenceStyle = glass.traitCollection.userInterfaceStyle;
+            if (@available(iOS 13.0, *))
+                sCCMediaReferenceStyle = glass.traitCollection.userInterfaceStyle;
             break;
         }
         if (sCCMediaReferenceStyle == UIUserInterfaceStyleLight || sCCMediaReferenceStyle == UIUserInterfaceStyleDark)

@@ -48,7 +48,11 @@ static UIDeviceOrientation sLGCoverSheetLastPortraitOrientation =
 
 static UIDeviceOrientation LGCoverSheetDeviceOrientation(UIView *view) {
     UIDeviceOrientation device = UIDevice.currentDevice.orientation;
-    UIInterfaceOrientation scene = view.window.windowScene.interfaceOrientation;
+    UIInterfaceOrientation scene = UIInterfaceOrientationUnknown;
+    if (@available(iOS 13.0, *))
+        scene = view.window.windowScene.interfaceOrientation;
+    if (scene == UIInterfaceOrientationUnknown)
+        scene = UIApplication.sharedApplication.statusBarOrientation;
     CGRect bounds = view.bounds;
     BOOL wide = CGRectGetWidth(bounds) > CGRectGetHeight(bounds);
     UIDeviceOrientation resolved = UIDeviceOrientationUnknown;

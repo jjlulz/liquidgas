@@ -476,7 +476,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
-    if (previousTraitCollection.userInterfaceStyle != self.traitCollection.userInterfaceStyle) {
+    if (LGTraitsAreDark(previousTraitCollection) != LGTraitsAreDark(self.traitCollection)) {
         _filterAttached = NO;
         [self applyFilters];
         [self updateSpecular];

@@ -276,7 +276,7 @@ static UIColor *LGClockVibrancyColor(UIView *vibrancy) {
 
 static UIColor *LGClockPreferenceTintColor(UITraitCollection *traits) {
     UITraitCollection *resolved = traits ?: LGMainScreen().traitCollection;
-    BOOL dark = resolved.userInterfaceStyle == UIUserInterfaceStyleDark;
+    BOOL dark = LGTraitsAreDark(resolved);
     const LGHostDefinition *host = &kLGHostRegistry[LGHostIdentifierClock];
     NSString *key = dark ? @"Clock.DarkTintColor" : @"Clock.LightTintColor";
     NSString *hex = LG_prefString(key, nil);

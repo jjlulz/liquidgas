@@ -171,12 +171,14 @@ static UIColor *LGNavigationTopFadeTint(void) {
     }
     UIView *bar = self.lg_bar;
     BOOL darkItems = light && _flipped && self.alpha > 0.01 && !self.lg_bottom;
-    if (darkItems == _overrodeBar ||
-        (darkItems && bar.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified)) return;
-    _overrodeBar = darkItems;
-    [UIView transitionWithView:bar duration:0.3 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
-        bar.overrideUserInterfaceStyle = darkItems ? UIUserInterfaceStyleDark : UIUserInterfaceStyleUnspecified;
-    } completion:nil];
+    if (@available(iOS 13.0, *)) {
+        if (darkItems == _overrodeBar ||
+            (darkItems && bar.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified)) return;
+        _overrodeBar = darkItems;
+        [UIView transitionWithView:bar duration:0.3 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
+            bar.overrideUserInterfaceStyle = darkItems ? UIUserInterfaceStyleDark : UIUserInterfaceStyleUnspecified;
+        } completion:nil];
+    }
 }
 - (void)lg_updateRamp {
     CGFloat height = CGRectGetHeight(self.bounds);
@@ -218,7 +220,8 @@ static UIColor *LGNavigationTopFadeTint(void) {
 - (void)willMoveToSuperview:(UIView *)superview {
     if (!superview && _overrodeBar) {
         _overrodeBar = NO;
-        self.lg_bar.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+        if (@available(iOS 13.0, *))
+            self.lg_bar.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
     }
     [super willMoveToSuperview:superview];
 }
@@ -985,7 +988,7 @@ static CGRect LGSegmentPillFrame(UISegmentedControl *control, UIView *segment) {
     self.background.layer.cornerRadius = control.layer.cornerRadius;
     self.background.backgroundColor = UIColor.tertiarySystemFillColor;
     self.pill.backgroundColor = control.selectedSegmentTintColor ?:
-        (control.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.tertiaryLabelColor : UIColor.whiteColor);
+        (LGTraitsAreDark(control.traitCollection) ? UIColor.tertiaryLabelColor : UIColor.whiteColor);
     [control insertSubview:self.background atIndex:0];
     [control insertSubview:self.pill aboveSubview:self.background];
     [control insertSubview:self.lens aboveSubview:self.pill];
@@ -2004,8 +2007,27 @@ static void LGUpdateSettingsBarButtonGlass(UIView *button) {
         }
         NSString *symbol = button.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft
             ? @"chevron.right" : @"chevron.left";
-        glass.glyphImageView.image = [UIImage systemImageNamed:symbol withConfiguration:
-            [UIImageSymbolConfiguration configurationWithPointSize:21.0 weight:UIImageSymbolWeightRegular]];
+        if (@available(iOS 13.0, *)) {
+            glass.glyphImageView.image = [UIImage systemImageNamed:symbol withConfiguration:
+                [UIImageSymbolConfiguration configurationWithPointSize:21.0 weight:UIImageSymbolWeightRegular]];
+        } else {
+            UIGraphicsBeginImageContextWithOptions(CGSizeMake(24.0, 24.0), NO, 0.0);
+            CGContextRef context = UIGraphicsGetCurrentContext();
+            if (context) {
+                BOOL pointsRight = [symbol isEqualToString:@"chevron.right"];
+                CGContextSetStrokeColorWithColor(context, UIColor.blackColor.CGColor);
+                CGContextSetLineWidth(context, 2.2);
+                CGContextSetLineCap(context, kCGLineCapRound);
+                CGContextSetLineJoin(context, kCGLineJoinRound);
+                CGContextMoveToPoint(context, pointsRight ? 8.0 : 16.0, 5.0);
+                CGContextAddLineToPoint(context, pointsRight ? 16.0 : 8.0, 12.0);
+                CGContextAddLineToPoint(context, pointsRight ? 8.0 : 16.0, 19.0);
+                CGContextStrokePath(context);
+                glass.glyphImageView.image = [UIGraphicsGetImageFromCurrentImageContext()
+                    imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            }
+            UIGraphicsEndImageContext();
+        }
         glass.glyphImageView.hidden = NO;
         glass.glyphImageView.tintColor = UIColor.labelColor;
     } else {

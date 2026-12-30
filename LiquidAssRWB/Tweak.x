@@ -4,7 +4,7 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
-#import "Shared/LGSharedDefs.h"
+#import "../Shared/LGSharedDefs.h"
 
 @interface CHSWidget : NSObject
 @property (nonatomic, copy, readonly) NSString *extensionBundleIdentifier;
@@ -49,20 +49,27 @@ static BOOL RWBHandlesWidget(CHSWidget *widget) {
 }
 
 static CHSWidget *RWBWidgetForWindow(UIWindow *window) {
-    UIWindowScene *scene = window.windowScene;
-    if ([scene isKindOfClass:NSClassFromString(@"CHUISAvocadoWindowScene")] ||
-        [scene isKindOfClass:NSClassFromString(@"CHUISWidgetScene")]) return ((CHUISWidgetScene *)scene).widget;
+    if (!window) return nil;
+    if (@available(iOS 13.0, *)) {
+        UIWindowScene *scene = window.windowScene;
+        if ([scene isKindOfClass:NSClassFromString(@"CHUISAvocadoWindowScene")] ||
+            [scene isKindOfClass:NSClassFromString(@"CHUISWidgetScene")])
+            return ((CHUISWidgetScene *)scene).widget;
+    }
     return nil;
 }
 
 static BOOL RWBHostOmitsBackground(UIView *view) {
     @try {
+        if (@available(iOS 13.0, *)) {
         id scene = view.window.windowScene;
         SEL schemeGetter = NSSelectorFromString(@"renderScheme"), policyGetter = NSSelectorFromString(@"backgroundViewPolicy");
         if (![scene respondsToSelector:schemeGetter]) return NO;
         id scheme = ((id (*)(id, SEL))objc_msgSend)(scene, schemeGetter);
         return [scheme respondsToSelector:policyGetter] &&
             ((unsigned long long (*)(id, SEL))objc_msgSend)(scheme, policyGetter) == 2;
+        }
+        return NO;
     } @catch (__unused NSException *exception) {
         return NO;
     }
@@ -113,7 +120,9 @@ static BOOL RWBIsBackgroundRect(CGRect rect) {
 %hook UIWindow
 - (UIWindow *)initWithWindowScene:(UIWindowScene *)scene {
     UIWindow *window = %orig;
-    if (sEnabled) window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (@available(iOS 13.0, *)) {
+        if (sEnabled) window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    }
     return window;
 }
 %end

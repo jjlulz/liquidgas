@@ -545,13 +545,11 @@ static void LGApplyTabBarGlyphColor(UITabBar *bar, UIColor *color) {
 }
 
 static UIColor *LGTabBarAppearanceGlyphColor(UITabBar *bar) {
-    UIUserInterfaceStyle style = bar.traitCollection.userInterfaceStyle;
-    if (style == UIUserInterfaceStyleUnspecified)
-        style = bar.window.traitCollection.userInterfaceStyle;
-    if (style == UIUserInterfaceStyleUnspecified)
-        style = LGMainScreen().traitCollection.userInterfaceStyle;
-    return style == UIUserInterfaceStyleDark
-        ? UIColor.whiteColor : UIColor.blackColor;
+    BOOL dark = LGTraitsAreDark(bar.traitCollection);
+    if (!dark && bar.window) dark = LGTraitsAreDark(bar.window.traitCollection);
+    UIScreen *screen = LGMainScreen();
+    if (!dark && screen) dark = LGTraitsAreDark(screen.traitCollection);
+    return dark ? UIColor.whiteColor : UIColor.blackColor;
 }
 
 static BOOL LGTabBarButtonGeometryIsConstraintManaged(UIView *button) {
@@ -636,10 +634,13 @@ static void LGCenterStockTabBarButtonContent(UIView *button) {
 @end
 
 static UIColor *LGTabBarAccentColor(UITabBar *bar) {
-    UITabBarItemStateAppearance *selected = bar.standardAppearance.stackedLayoutAppearance.selected;
-    id title = selected.titleTextAttributes[NSForegroundColorAttributeName];
-    return LGTab(bar).accentColor ?: bar.tintColor ?: selected.iconColor ?:
-        ([title isKindOfClass:UIColor.class] ? title : UIColor.systemBlueColor);
+    UIColor *appearanceColor = nil;
+    if (@available(iOS 13.0, *)) {
+        UITabBarItemStateAppearance *selected = bar.standardAppearance.stackedLayoutAppearance.selected;
+        id title = selected.titleTextAttributes[NSForegroundColorAttributeName];
+        appearanceColor = selected.iconColor ?: ([title isKindOfClass:UIColor.class] ? title : nil);
+    }
+    return LGTab(bar).accentColor ?: bar.tintColor ?: appearanceColor ?: UIColor.systemBlueColor;
 }
 
 // lens coords -> glyph coords
@@ -847,16 +848,20 @@ static void LGConfigureTabBarAppearance(UITabBar *bar) {
 
     UIColor *color = LGTabBarAppearanceGlyphColor(bar);
     bar.unselectedItemTintColor = color;
-    UITabBarAppearance *appearance = [bar.standardAppearance copy] ?: [UITabBarAppearance new];
-    for (UITabBarItemAppearance *layout in @[appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
-                                             appearance.compactInlineLayoutAppearance]) {
-        NSMutableDictionary *attributes = [layout.normal.titleTextAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
-        attributes[NSForegroundColorAttributeName] = color;
-        layout.normal.iconColor = color;
-        layout.normal.titleTextAttributes = attributes;
+    if (@available(iOS 13.0, *)) {
+        UITabBarAppearance *appearance = [bar.standardAppearance copy] ?: [UITabBarAppearance new];
+        for (UITabBarItemAppearance *layout in @[appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+                                                 appearance.compactInlineLayoutAppearance]) {
+            NSMutableDictionary *attributes = [layout.normal.titleTextAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
+            attributes[NSForegroundColorAttributeName] = color;
+            layout.normal.iconColor = color;
+            layout.normal.titleTextAttributes = attributes;
+        }
+        bar.standardAppearance = appearance;
+        if (@available(iOS 15.0, *)) bar.scrollEdgeAppearance = appearance;
+    } else {
+        bar.tintColor = color;
     }
-    bar.standardAppearance = appearance;
-    if (@available(iOS 15.0, *)) bar.scrollEdgeAppearance = appearance;
 }
 
 static void LGLayoutTabBarGlass(UITabBar *bar, LGTabBarState *tab) {
@@ -1595,7 +1600,7 @@ static BOOL LGAnimateTabBarRelease(UITabBarButton *button) {
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     %orig;
-    if (!previous || previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) {
+    if (!previous || LGTraitsAreDark(previous) != LGTraitsAreDark(self.traitCollection)) {
         LGTab(self).appearanceConfigured = NO;
         LGStyleStockTabBar(self);
     }
