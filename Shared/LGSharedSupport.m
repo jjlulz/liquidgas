@@ -62,11 +62,21 @@ BOOL LGViewIsCarPlay(UIView *view) {
     if (view.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay) return YES;
     if (!window) return NO;
     NSString *windowClass = NSStringFromClass(window.class);
-    return window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
+    BOOL isCarPlay = window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
         window.screen.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
-        [windowClass containsString:@"CarPlay"] || [windowClass hasPrefix:@"CP"] ||
-        [window.windowScene.session.role containsString:@"CarPlay"] ||
-        [NSStringFromClass(window.windowScene.class) containsString:@"CarPlay"];
+        [windowClass containsString:@"CarPlay"] || [windowClass hasPrefix:@"CP"];
+
+    // UIWindowScene was introduced in iOS 13. Keep the scene-based checks
+    // where available, while retaining the iOS 12 window/screen checks above.
+    if (@available(iOS 13.0, *)) {
+        UIWindowScene *scene = window.windowScene;
+        if (scene) {
+            isCarPlay = isCarPlay ||
+                [scene.session.role containsString:@"CarPlay"] ||
+                [NSStringFromClass(scene.class) containsString:@"CarPlay"];
+        }
+    }
+    return isCarPlay;
 }
 
 BOOL LGViewIsRTL(UIView *view) {
@@ -256,7 +266,8 @@ static dispatch_queue_t sLGLogQueue;
 static NSFileHandle *sLGLogHandle;
 
 static void LGCloseLogHandle(void) {
-    [sLGLogHandle closeAndReturnError:nil];
+    // closeAndReturnError: is iOS 13+. closeFile is available on iOS 12.
+    [sLGLogHandle closeFile];
     sLGLogHandle = nil;
 }
 
@@ -310,13 +321,13 @@ static void LGAppendLogLine(NSString *line) {
         struct stat st;
         if (fstat(sLGLogHandle.fileDescriptor, &st) == 0 && st.st_size > 2 * 1024 * 1024) return;
 
-        NSError *handleError = nil;
-        [sLGLogHandle seekToEndReturningOffset:nil error:&handleError];
-        if (!handleError) [sLGLogHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding] error:&handleError];
-
-        if (handleError) {
+        @try {
+            // Use the legacy NSFileHandle API supported by iOS 12.
+            [sLGLogHandle seekToEndOfFile];
+            [sLGLogHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+        } @catch (NSException *exception) {
             LGCloseLogHandle();
-            NSLog(@"[LiquidAss] log file append failed %@", handleError.localizedDescription ?: @"unknown");
+            NSLog(@"[LiquidAss] log file append failed %@", exception.reason ?: @"unknown");
         }
     });
 }
