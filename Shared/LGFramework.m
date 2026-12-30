@@ -271,8 +271,37 @@ static UITextField *LGSearchBarTextField(UISearchBar *searchBar) {
     return nil;
 }
 
+static void LGSetCornerCurve(CALayer *layer, BOOL circular) {
+    if (!layer) return;
+    if (@available(iOS 13.0, *)) {
+        // Use the documented string values without exposing iOS 13-only
+        // CALayerCornerCurve symbols to the iOS 12 compiler path.
+        [layer setValue:(circular ? @"circular" : @"continuous") forKey:@"cornerCurve"];
+    }
+}
+
 static void LGSetContinuousCornerCurve(CALayer *layer) {
-    if (@available(iOS 13.0, *)) layer.cornerCurve = kCACornerCurveContinuous;
+    LGSetCornerCurve(layer, NO);
+}
+
+static UIColor *LGFrameworkGroupedBackgroundColor(void) {
+    if (@available(iOS 13.0, *)) return UIColor.systemGroupedBackgroundColor;
+    return UIColor.groupTableViewBackgroundColor;
+}
+
+static UIColor *LGFrameworkSeparatorColor(void) {
+    if (@available(iOS 13.0, *)) return UIColor.separatorColor;
+    return UIColor.lightGrayColor;
+}
+
+static UIColor *LGFrameworkSecondaryLabelColor(void) {
+    if (@available(iOS 13.0, *)) return UIColor.secondaryLabelColor;
+    return UIColor.darkGrayColor;
+}
+
+static UIColor *LGFrameworkLabelColor(void) {
+    if (@available(iOS 13.0, *)) return UIColor.labelColor;
+    return UIColor.blackColor;
 }
 
 @implementation LGSearchPillView {
@@ -698,7 +727,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.view.backgroundColor = LGFrameworkGroupedBackgroundColor();
     self.navigationItem.rightBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self action:@selector(lg_done)];
@@ -716,19 +745,19 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
     _preview.layer.cornerRadius = 16.0;
     LGSetContinuousCornerCurve(_preview.layer);
     _preview.layer.borderWidth = 1.0;
-    _preview.layer.borderColor = UIColor.separatorColor.CGColor;
+    _preview.layer.borderColor = LGFrameworkSeparatorColor().CGColor;
     [_preview.heightAnchor constraintEqualToConstant:72.0].active = YES;
     [stack addArrangedSubview:_preview];
 
     _hex = [[UILabel alloc] initWithFrame:CGRectZero];
     _hex.textAlignment = NSTextAlignmentCenter;
     _hex.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightMedium];
-    _hex.textColor = UIColor.secondaryLabelColor;
+    _hex.textColor = LGFrameworkSecondaryLabelColor();
     [stack addArrangedSubview:_hex];
 
     NSArray<NSString *> *names = @[ @"R", @"G", @"B", @"A" ];
-    NSArray<UIColor *> *tints = @[ UIColor.systemRedColor, UIColor.systemGreenColor,
-                                   UIColor.systemBlueColor, UIColor.systemGrayColor ];
+    NSArray<UIColor *> *tints = @[ UIColor.redColor, UIColor.greenColor,
+                                   UIColor.blueColor, UIColor.grayColor ];
     for (NSInteger index = 0; index < 4; index++) {
         UILabel *name = [[UILabel alloc] initWithFrame:CGRectZero];
         name.text = names[index];
@@ -746,7 +775,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
 
         UILabel *value = [[UILabel alloc] initWithFrame:CGRectZero];
         value.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightRegular];
-        value.textColor = UIColor.secondaryLabelColor;
+        value.textColor = LGFrameworkSecondaryLabelColor();
         value.textAlignment = NSTextAlignmentRight;
         [value.widthAnchor constraintEqualToConstant:36.0].active = YES;
         _values[index] = value;
@@ -808,7 +837,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
     _swatch = [[UIView alloc] initWithFrame:self.bounds];
     _swatch.userInteractionEnabled = NO;
     _swatch.layer.borderWidth = 2.0;
-    _swatch.layer.borderColor = UIColor.separatorColor.CGColor;
+    _swatch.layer.borderColor = LGFrameworkSeparatorColor().CGColor;
     [self addSubview:_swatch];
     [self addTarget:self action:@selector(lg_open) forControlEvents:UIControlEventTouchUpInside];
     return self;
@@ -1172,7 +1201,8 @@ static CGFloat LGGlowFalloff(CGFloat r) {
         self.lgView.frame = container.bounds;
     }
     container.layer.cornerRadius = self.lgView.layer.cornerRadius = radius;
-    container.layer.cornerCurve = self.lgView.layer.cornerCurve = isCircular ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    LGSetCornerCurve(container.layer, isCircular);
+    LGSetCornerCurve(self.lgView.layer, isCircular);
 
     UIBezierPath *path = isCircular ? [UIBezierPath bezierPathWithOvalInRect:container.bounds]
                                     : [UIBezierPath bezierPathWithRoundedRect:container.bounds cornerRadius:radius];
@@ -1196,7 +1226,7 @@ static CGFloat LGGlowFalloff(CGFloat r) {
     }
     self.glyphImageView = [[UIImageView alloc] initWithImage:symbolImage];
     self.glyphImageView.contentMode = UIViewContentModeCenter;
-    self.glyphImageView.tintColor = UIColor.labelColor;
+    self.glyphImageView.tintColor = LGFrameworkLabelColor();
     self.glyphImageView.frame = self.bounds;
     [self addSubview:self.glyphImageView];
     return self;
@@ -1208,7 +1238,7 @@ static CGFloat LGGlowFalloff(CGFloat r) {
     [self commonInit];
     self.titleLabel = [[UILabel alloc] initWithFrame:self.bounds];
     self.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    self.titleLabel.textColor = UIColor.labelColor;
+    self.titleLabel.textColor = LGFrameworkLabelColor();
     self.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.titleLabel.text = title;
     [self addSubview:self.titleLabel];
