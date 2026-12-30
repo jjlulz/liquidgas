@@ -14,7 +14,7 @@ liquidass_FILES = $(abspath Tweak.x) \
                   $(wildcard LiquidAssPrefs/LGPrefsLiquid*.m) $(abspath LiquidAssPrefs/LGDiagnosticsExport.m) \
                   $(wildcard Shared/*.[xm]) $(abspath Shared/LGClockEditorField.mm)
 liquidass_CFLAGS = -fobjc-arc -include $(THEOS_PROJECT_DIR)/Shared/LGIOS12Compat.h \
-                   -DLG_PACKAGE_VERSION='@\"$(shell sed -n 's/^Version: //p' control | head -n 1)\"' -Wno-unguarded-availability-new
+                   -DLG_PACKAGE_VERSION='@"$(shell sed -n 's/^Version: //p' control | head -n 1)"'
 liquidass_CCFLAGS = -std=c++17
 liquidass_USE_MODULES = 0
 liquidass_FRAMEWORKS = UIKit QuartzCore CoreText CoreGraphics CoreMotion Metal MetalKit
