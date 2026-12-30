@@ -18,12 +18,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential \
             clang \
             make \
             perl \
             python3 \
             git \
+            curl \
             ca-certificates \
             xz-utils \
             dpkg-dev \
@@ -45,6 +45,25 @@ jobs:
           repository: theos/theos
           path: theos
           submodules: recursive
+
+      - name: Install Linux iOS cross-toolchain
+        run: |
+          set -euo pipefail
+          TOOLCHAIN_URL="https://github.com/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma"
+          curl -fL "$TOOLCHAIN_URL" -o /tmp/linux-ios-toolchain.tar.lzma
+          mkdir -p "$THEOS/toolchain/linux/iphone"
+          TMP_TOOLCHAIN="$(mktemp -d)"
+          xz --format=lzma -dc /tmp/linux-ios-toolchain.tar.lzma | tar -xf - -C "$TMP_TOOLCHAIN"
+          if [ -d "$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain" ]; then
+            cp -a "$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain/." "$THEOS/toolchain/linux/iphone/"
+          else
+            cp -a "$TMP_TOOLCHAIN/." "$THEOS/toolchain/linux/iphone/"
+          fi
+          rm -rf "$TMP_TOOLCHAIN" /tmp/linux-ios-toolchain.tar.lzma
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+          "$THEOS/toolchain/linux/iphone/bin/clang" --version
+        env:
+          THEOS: ${{ github.workspace }}/theos
 
       - name: Install iPhoneOS SDK
         run: |
