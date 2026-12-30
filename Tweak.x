@@ -425,7 +425,9 @@ static void LGApplyBattery27(_UIBatteryView *view) {
     state.mask.contentsScale = scale;
     state.mask.backgroundColor = UIColor.blackColor.CGColor;
     state.mask.cornerRadius = radius;
-    state.mask.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 13.0, *)) {
+        state.mask.cornerCurve = kCACornerCurveContinuous;
+    }
     state.mask.masksToBounds = YES;
     if (state.underlay.superlayer != body) [body insertSublayer:state.underlay atIndex:0];
     if (body.mask != state.mask) body.mask = state.mask;
