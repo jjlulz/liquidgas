@@ -18,6 +18,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
+            build-essential \
             clang \
             make \
             perl \
@@ -27,7 +28,16 @@ jobs:
             xz-utils \
             dpkg-dev \
             fakeroot \
-            ldid
+            libplist-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Build and install ldid (Ubuntu)
+        run: |
+          git clone --depth=1 https://github.com/ProcursusTeam/ldid.git ldid-src
+          make -C ldid-src -j"$(nproc)"
+          sudo install -m 0755 ldid-src/ldid /usr/local/bin/ldid
+          ldid --version || ldid -h >/dev/null
 
       - name: Install Theos
         uses: actions/checkout@v4
