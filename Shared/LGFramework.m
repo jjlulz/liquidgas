@@ -2,44 +2,6 @@
 #import "LGSharedDefs.h"
 #import <objc/message.h>
 
-// iOS 12 compatibility helpers. Newer UIKit/QuartzCore properties are accessed
-// dynamically so the binary does not require their symbols on older systems.
-static UITextField *LGSearchBarTextField(UISearchBar *searchBar) {
-    if (!searchBar) return nil;
-    if ([searchBar respondsToSelector:NSSelectorFromString(@"searchTextField")]) {
-        id field = ((id (*)(id, SEL))objc_msgSend)(searchBar, NSSelectorFromString(@"searchTextField"));
-        if ([field isKindOfClass:UITextField.class]) return field;
-    }
-    NSMutableArray<UIView *> *pending = [NSMutableArray arrayWithArray:searchBar.subviews ?: @[]];
-    while (pending.count) {
-        UIView *view = pending.lastObject;
-        [pending removeLastObject];
-        if ([view isKindOfClass:UITextField.class]) return (UITextField *)view;
-        [pending addObjectsFromArray:view.subviews ?: @[]];
-    }
-    return nil;
-}
-
-static void LGSetContinuousCornerCurve(CALayer *layer, BOOL circular) {
-    if (!layer) return;
-    SEL selector = NSSelectorFromString(@"setCornerCurve:");
-    if ([layer respondsToSelector:selector]) {
-        NSString *value = circular ? @"circular" : @"continuous";
-        @try { [layer setValue:value forKey:@"cornerCurve"]; }
-        @catch (__unused NSException *exception) {}
-    }
-}
-
-static UIColor *LGSystemColor(NSString *selectorName, UIColor *fallback) {
-    SEL selector = NSSelectorFromString(selectorName);
-    if ([UIColor respondsToSelector:selector]) {
-        UIColor *(*send)(id, SEL) = (void *)objc_msgSend;
-        UIColor *color = send(UIColor.class, selector);
-        if ([color isKindOfClass:UIColor.class]) return color;
-    }
-    return fallback;
-}
-
 static void LGTraceRelease(UIView *view, NSString *phase, NSString *detail) {
     if (!LGDebugLoggingEnabled()) return;
     static NSUInteger count;
@@ -319,12 +281,12 @@ static UIView *LGSearchFieldBacking(UITextField *field) {
     _originalTransform = searchBar.transform;
     _originalAlpha = searchBar.alpha;
     _originalHidden = searchBar.hidden;
-    _originalFont = LGSearchBarTextField(searchBar).font;
-    _originalFieldBackground = LGSearchBarTextField(searchBar).backgroundColor;
-    _originalBacking = LGSearchFieldBacking(LGSearchBarTextField(searchBar));
+    _originalFont = searchBar.searchTextField.font;
+    _originalFieldBackground = searchBar.searchTextField.backgroundColor;
+    _originalBacking = LGSearchFieldBacking(searchBar.searchTextField);
     _originalBackingHidden = _originalBacking.hidden;
     self.layer.cornerRadius = 24.0;
-    LGSetContinuousCornerCurve(self.layer, NO);
+    self.layer.cornerCurve = kCACornerCurveContinuous;
     [self addSubview:searchBar];
     [self refreshAppearance];
     return self;
@@ -341,8 +303,7 @@ static UIView *LGSearchFieldBacking(UITextField *field) {
     if (self.searchBar.searchBarStyle != UISearchBarStyleMinimal)
         self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
     if (self.searchBar.backgroundImage != _emptyBackground) self.searchBar.backgroundImage = _emptyBackground;
-    UITextField *field = LGSearchBarTextField(self.searchBar);
-    if (!field) return;
+    UITextField *field = self.searchBar.searchTextField;
     UIFont *font = [UIFont systemFontOfSize:20.0];
     if (![field.font isEqual:font]) field.font = font;
     field.backgroundColor = UIColor.clearColor;
@@ -354,8 +315,8 @@ static UIView *LGSearchFieldBacking(UITextField *field) {
     self.searchBar.alpha = _originalAlpha;
     self.searchBar.hidden = _originalHidden;
     self.searchBar.backgroundImage = _originalBackground;
-    LGSearchBarTextField(self.searchBar).font = _originalFont;
-    LGSearchBarTextField(self.searchBar).backgroundColor = _originalFieldBackground;
+    self.searchBar.searchTextField.font = _originalFont;
+    self.searchBar.searchTextField.backgroundColor = _originalFieldBackground;
     _originalBacking.hidden = _originalBackingHidden;
 }
 - (void)layoutSubviews {
@@ -367,8 +328,8 @@ static UIView *LGSearchFieldBacking(UITextField *field) {
     _glass.hidden = !self.glassEnabled;
     _glass.frame = self.bounds;
     _glass.layer.cornerRadius = CGRectGetHeight(self.bounds) * 0.5;
-    LGSetContinuousCornerCurve(_glass.layer, NO);
-    self.backgroundColor = _glass && self.glassEnabled ? UIColor.clearColor : LGSystemColor(@"secondarySystemGroupedBackgroundColor", [UIColor colorWithWhite:0.94 alpha:1.0]);
+    _glass.layer.cornerCurve = kCACornerCurveContinuous;
+    self.backgroundColor = _glass && self.glassEnabled ? UIColor.clearColor : UIColor.secondarySystemGroupedBackgroundColor;
     CGRect frame = CGRectInset(self.bounds, 8.0, 0.0);
     if (!CGRectEqualToRect(self.searchBar.frame, frame)) self.searchBar.frame = frame;
     [self refreshAppearance];
@@ -417,7 +378,7 @@ NSArray *LGVibranceFilters(CGFloat saturation, CGFloat contrast) {
     self.opaque = NO;
     self.clipsToBounds = YES;
     self.layer.cornerRadius = frame.size.height * 0.5;
-    LGSetContinuousCornerCurve(self.layer, NO);
+    self.layer.cornerCurve = kCACornerCurveContinuous;
     [self applyFilters];
     return self;
 }
@@ -519,7 +480,7 @@ UIImage *LGCreateRadialGlowImage(CGFloat diameter, NSArray *colors, const CGFloa
     self.userInteractionEnabled = NO;
     self.backgroundColor = UIColor.clearColor;
     self.opaque = NO;
-    LGSetContinuousCornerCurve(self.layer, NO);
+    self.layer.cornerCurve = kCACornerCurveContinuous;
     [self applyFilters];
     return self;
 }
@@ -527,7 +488,7 @@ UIImage *LGCreateRadialGlowImage(CGFloat diameter, NSArray *colors, const CGFloa
 - (void)setCornerRadius:(CGFloat)cornerRadius {
     _cornerRadius = cornerRadius;
     self.layer.cornerRadius = cornerRadius;
-    LGSetContinuousCornerCurve(self.layer, NO);
+    self.layer.cornerCurve = kCACornerCurveContinuous;
     self.layer.masksToBounds = YES;
 }
 
@@ -598,52 +559,43 @@ static UIViewController *LGLegacyPresenterForView(UIView *view) {
     return controller;
 }
 
-static id LGObjectValue(id object, NSString *key) {
-    @try { return [object valueForKey:key]; }
-    @catch (__unused NSException *exception) { return nil; }
-}
+static void LGLegacyPresentMenu(UIMenu *menu, UIView *source);
 
-static void LGLegacyPresentMenu(id menu, UIView *source);
-
-static void LGLegacyAddMenuActions(UIAlertController *sheet, id menu, UIView *source) {
+static void LGLegacyAddMenuActions(UIAlertController *sheet, UIMenu *menu, UIView *source) {
+    if (@available(iOS 13.0, *)) { } else { return; }
     __weak UIView *weakSource = source;
-    NSArray *children = LGObjectValue(menu, @"children");
-    for (id element in ([children isKindOfClass:NSArray.class] ? children : @[])) {
-        NSString *className = NSStringFromClass([element class]);
-        NSString *title = LGObjectValue(element, @"title") ?: @"";
-        if ([className containsString:@"Menu"]) {
-            NSNumber *options = LGObjectValue(element, @"options");
-            if (options.unsignedIntegerValue & 1) {
-                LGLegacyAddMenuActions(sheet, element, source);
-            } else {
-                [sheet addAction:[UIAlertAction actionWithTitle:[title stringByAppendingString:@" ›"] style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *alertAction) {
-                    dispatch_async(dispatch_get_main_queue(), ^{ LGLegacyPresentMenu(element, weakSource); });
-                }]];
+    for (UIMenuElement *element in menu.children) {
+        if ([element isKindOfClass:UIMenu.class]) {
+            UIMenu *submenu = (UIMenu *)element;
+            if (submenu.options & UIMenuOptionsDisplayInline) {
+                LGLegacyAddMenuActions(sheet, submenu, source);
+                continue;
             }
-        } else if ([className containsString:@"Action"]) {
-            NSUInteger attributes = [LGObjectValue(element, @"attributes") unsignedIntegerValue];
-            if (attributes & (1UL << 1)) continue; // hidden
-            NSUInteger state = [LGObjectValue(element, @"state") unsignedIntegerValue];
-            NSString *displayTitle = state == 1 ? [@"✓ " stringByAppendingString:title] : title;
-            UIAlertActionStyle style = (attributes & (1UL << 2)) ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault;
-            UIAlertAction *item = [UIAlertAction actionWithTitle:displayTitle style:style handler:^(__unused UIAlertAction *alertAction) {
-                id handler = LGObjectValue(element, @"handler");
-                if (handler) {
-                    void (^block)(id) = handler;
-                    block(element);
-                }
+            [sheet addAction:[UIAlertAction actionWithTitle:[submenu.title stringByAppendingString:@" ›"] style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *alertAction) {
+                dispatch_async(dispatch_get_main_queue(), ^{ LGLegacyPresentMenu(submenu, weakSource); });
+            }]];
+        } else if ([element isKindOfClass:UIAction.class]) {
+            UIAction *action = (UIAction *)element;
+            if (action.attributes & UIMenuElementAttributesHidden) continue;
+            NSString *title = action.state == UIMenuElementStateOn ? [@"✓ " stringByAppendingString:action.title] : action.title;
+            UIAlertAction *item = [UIAlertAction actionWithTitle:title
+                style:(action.attributes & UIMenuElementAttributesDestructive) ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault
+                handler:^(__unused UIAlertAction *alertAction) {
+                UIActionHandler handler = nil;
+                @try { handler = [action valueForKey:@"handler"]; } @catch (__unused NSException *exception) {}
+                if (handler) handler(action);
             }];
-            item.enabled = !(attributes & (1UL << 3));
+            item.enabled = !(action.attributes & UIMenuElementAttributesDisabled);
             [sheet addAction:item];
         }
     }
 }
 
-static void LGLegacyPresentMenu(id menu, UIView *source) {
+static void LGLegacyPresentMenu(UIMenu *menu, UIView *source) {
+    if (@available(iOS 13.0, *)) { } else { return; }
     UIViewController *presenter = LGLegacyPresenterForView(source);
     if (!menu || !presenter || [presenter isKindOfClass:UIAlertController.class]) return;
-    NSString *title = LGObjectValue(menu, @"title");
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:title.length ? title : nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:menu.title.length ? menu.title : nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     LGLegacyAddMenuActions(sheet, menu, source);
     NSString *cancel = [[NSBundle bundleForClass:UIApplication.class] localizedStringForKey:@"Cancel" value:@"Cancel" table:nil];
     [sheet addAction:[UIAlertAction actionWithTitle:cancel style:UIAlertActionStyleCancel handler:nil]];
@@ -652,10 +604,13 @@ static void LGLegacyPresentMenu(id menu, UIView *source) {
     [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
-void LGSetButtonPrimaryMenu(UIButton *button, id menu) {
+void LGSetButtonPrimaryMenu(UIButton *button, UIMenu *menu) {
     if (!button) return;
-    // iOS 12 uses the alert-sheet fallback; newer menu assignment is intentionally
-    // avoided here to keep the implementation free of hard UIKit 13/14 symbols.
+    if (@available(iOS 14.0, *)) {
+        button.menu = menu;
+        button.showsMenuAsPrimaryAction = menu != nil;
+        return;
+    }
     objc_setAssociatedObject(button, kLGLegacyMenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (objc_getAssociatedObject(button, kLGLegacyMenuHandlerKey)) return;
     objc_setAssociatedObject(button, kLGLegacyMenuHandlerKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -680,6 +635,12 @@ void LGSetButtonPrimaryMenu(UIButton *button, id menu) {
 void LGAddControlHandler(UIControl *control, UIControlEvents events,
                          void (^handler)(__kindof UIControl *sender)) {
     if (!control || !handler) return;
+    if (@available(iOS 14.0, *)) {
+        [control addAction:[UIAction actionWithHandler:^(__kindof UIAction *action) {
+            handler((UIControl *)action.sender);
+        }] forControlEvents:events];
+        return;
+    }
     LGLegacyControlTarget *target = [LGLegacyControlTarget new];
     target.handler = handler;
     // controls dont retain targets
@@ -703,7 +664,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = LGSystemColor(@"systemGroupedBackgroundColor", [UIColor colorWithWhite:0.94 alpha:1.0]);
+    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.navigationItem.rightBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self action:@selector(lg_done)];
@@ -719,16 +680,16 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
 
     _preview = [[UIView alloc] initWithFrame:CGRectZero];
     _preview.layer.cornerRadius = 16.0;
-    LGSetContinuousCornerCurve(_preview.layer, NO);
+    _preview.layer.cornerCurve = kCACornerCurveContinuous;
     _preview.layer.borderWidth = 1.0;
-    _preview.layer.borderColor = LGSystemColor(@"separatorColor", [UIColor colorWithWhite:0.78 alpha:1.0]).CGColor;
+    _preview.layer.borderColor = UIColor.separatorColor.CGColor;
     [_preview.heightAnchor constraintEqualToConstant:72.0].active = YES;
     [stack addArrangedSubview:_preview];
 
     _hex = [[UILabel alloc] initWithFrame:CGRectZero];
     _hex.textAlignment = NSTextAlignmentCenter;
     _hex.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightMedium];
-    _hex.textColor = LGSystemColor(@"secondaryLabelColor", [UIColor darkGrayColor]);
+    _hex.textColor = UIColor.secondaryLabelColor;
     [stack addArrangedSubview:_hex];
 
     NSArray<NSString *> *names = @[ @"R", @"G", @"B", @"A" ];
@@ -751,7 +712,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
 
         UILabel *value = [[UILabel alloc] initWithFrame:CGRectZero];
         value.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightRegular];
-        value.textColor = LGSystemColor(@"secondaryLabelColor", [UIColor darkGrayColor]);
+        value.textColor = UIColor.secondaryLabelColor;
         value.textAlignment = NSTextAlignmentRight;
         [value.widthAnchor constraintEqualToConstant:36.0].active = YES;
         _values[index] = value;
@@ -813,7 +774,7 @@ void LGAddControlHandler(UIControl *control, UIControlEvents events,
     _swatch = [[UIView alloc] initWithFrame:self.bounds];
     _swatch.userInteractionEnabled = NO;
     _swatch.layer.borderWidth = 2.0;
-    _swatch.layer.borderColor = LGSystemColor(@"separatorColor", [UIColor colorWithWhite:0.78 alpha:1.0]).CGColor;
+    _swatch.layer.borderColor = UIColor.separatorColor.CGColor;
     [self addSubview:_swatch];
     [self addTarget:self action:@selector(lg_open) forControlEvents:UIControlEventTouchUpInside];
     return self;
@@ -1177,8 +1138,11 @@ static CGFloat LGGlowFalloff(CGFloat r) {
         self.lgView.frame = container.bounds;
     }
     container.layer.cornerRadius = self.lgView.layer.cornerRadius = radius;
-    LGSetContinuousCornerCurve(container.layer, isCircular);
-    LGSetContinuousCornerCurve(self.lgView.layer, isCircular);
+    // cornerCurve was added in iOS 13. Keep the default continuous-style
+    // rounded corners on iOS 12 rather than referencing the newer API.
+    if (@available(iOS 13.0, *)) {
+        container.layer.cornerCurve = self.lgView.layer.cornerCurve = isCircular ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    }
 
     UIBezierPath *path = isCircular ? [UIBezierPath bezierPathWithOvalInRect:container.bounds]
                                     : [UIBezierPath bezierPathWithRoundedRect:container.bounds cornerRadius:radius];
@@ -1195,12 +1159,28 @@ static CGFloat LGGlowFalloff(CGFloat r) {
     self = [super initWithFrame:frame];
     if (!self) return nil;
     [self commonInit];
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:21.0 weight:UIImageSymbolWeightRegular];
-    self.glyphImageView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbolName withConfiguration:config]];
-    self.glyphImageView.contentMode = UIViewContentModeCenter;
-    self.glyphImageView.tintColor = LGSystemColor(@"labelColor", [UIColor blackColor]);
-    self.glyphImageView.frame = self.bounds;
-    [self addSubview:self.glyphImageView];
+    UIImage *glyphImage = nil;
+    if (@available(iOS 13.0, *)) {
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:21.0 weight:UIImageSymbolWeightRegular];
+        glyphImage = [UIImage systemImageNamed:symbolName withConfiguration:config];
+    }
+
+    if (glyphImage) {
+        self.glyphImageView = [[UIImageView alloc] initWithImage:glyphImage];
+        self.glyphImageView.contentMode = UIViewContentModeCenter;
+        self.glyphImageView.tintColor = UIColor.labelColor;
+        self.glyphImageView.frame = self.bounds;
+        [self addSubview:self.glyphImageView];
+    } else {
+        // SF Symbols do not exist on iOS 12. Show a neutral fallback instead
+        // of leaving the control with an invalid or unavailable image API.
+        self.titleLabel = [[UILabel alloc] initWithFrame:self.bounds];
+        self.titleLabel.text = @"•";
+        self.titleLabel.font = [UIFont systemFontOfSize:21.0 weight:UIFontWeightRegular];
+        self.titleLabel.textColor = UIColor.whiteColor;
+        self.titleLabel.textAlignment = NSTextAlignmentCenter;
+        [self addSubview:self.titleLabel];
+    }
     return self;
 }
 
@@ -1210,7 +1190,7 @@ static CGFloat LGGlowFalloff(CGFloat r) {
     [self commonInit];
     self.titleLabel = [[UILabel alloc] initWithFrame:self.bounds];
     self.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    self.titleLabel.textColor = LGSystemColor(@"labelColor", [UIColor blackColor]);
+    self.titleLabel.textColor = UIColor.labelColor;
     self.titleLabel.textAlignment = NSTextAlignmentCenter;
     self.titleLabel.text = title;
     [self addSubview:self.titleLabel];
@@ -1307,7 +1287,11 @@ static CGFloat LGGlowFalloff(CGFloat r) {
     self.touchDownTime = CACurrentMediaTime();
     uint64_t currentCycle = ++self.touchCycleId;
     [self unclipHierarchy];
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
+    if (@available(iOS 13.0, *)) {
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleSoft] impactOccurred];
+    } else {
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    }
 
     self.innerGlowView.diameter = MAX(self.bounds.size.width, self.bounds.size.height) * 3.2;
     [self updateGlowPositionWithTouchPoint:point shiftX:0 shiftY:0];
