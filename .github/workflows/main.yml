@@ -53,12 +53,26 @@ jobs:
           curl -fL "$TOOLCHAIN_URL" -o /tmp/linux-ios-toolchain.tar.lzma
           mkdir -p "$THEOS/toolchain/linux/iphone"
           TMP_TOOLCHAIN="$(mktemp -d)"
-          xz --format=lzma -dc /tmp/linux-ios-toolchain.tar.lzma | tar -xf - -C "$TMP_TOOLCHAIN"
+          # This release is a tar archive with legacy LZMA compression.
+          # Let GNU tar detect/decompress it; do not pipe it through xz.
+          tar -xf /tmp/linux-ios-toolchain.tar.lzma -C "$TMP_TOOLCHAIN"
+
           if [ -d "$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain" ]; then
-            cp -a "$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain/." "$THEOS/toolchain/linux/iphone/"
+            TOOLCHAIN_ROOT="$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain"
           else
-            cp -a "$TMP_TOOLCHAIN/." "$THEOS/toolchain/linux/iphone/"
+            TOOLCHAIN_ROOT="$TMP_TOOLCHAIN"
           fi
+
+          cp -a "$TOOLCHAIN_ROOT/." "$THEOS/toolchain/linux/iphone/"
+
+          # The release names the compiler clang-10, while Theos invokes clang.
+          if [ ! -e "$THEOS/toolchain/linux/iphone/bin/clang" ] && [ -x "$THEOS/toolchain/linux/iphone/bin/clang-10" ]; then
+            ln -s clang-10 "$THEOS/toolchain/linux/iphone/bin/clang"
+          fi
+          if [ ! -e "$THEOS/toolchain/linux/iphone/bin/clang++" ] && [ -x "$THEOS/toolchain/linux/iphone/bin/clang++-10" ]; then
+            ln -s clang++-10 "$THEOS/toolchain/linux/iphone/bin/clang++"
+          fi
+
           rm -rf "$TMP_TOOLCHAIN" /tmp/linux-ios-toolchain.tar.lzma
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
           "$THEOS/toolchain/linux/iphone/bin/clang" --version
