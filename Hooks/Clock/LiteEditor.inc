@@ -16,29 +16,6 @@ static NSString *const LGClockLegacyProgressKey = @"Clock.Legacy.ResizeProgress"
 + (instancetype)_detentWithIdentifier:(NSString *)identifier constant:(CGFloat)height;
 @end
 
-NSString *LGLocalized(NSString *key) {
-#if TARGET_OS_SIMULATOR
-    NSBundle *base = [NSBundle bundleWithPath:@"/opt/simject/PreferenceBundles/LiquidAssPrefs.bundle"];
-#else
-    NSBundle *base = [NSBundle bundleWithPath:jbroot(@"/Library/PreferenceBundles/LiquidAssPrefs.bundle")];
-#endif
-    id code = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("LGPrefsLanguage"), CFSTR("com.apple.Preferences")));
-    if (![code isKindOfClass:NSString.class] || ![code length]) {
-        code = @"en";
-        for (NSString *language in NSLocale.preferredLanguages)
-            if ([language hasPrefix:@"he"] || [language hasPrefix:@"iw"]) { code = @"he"; break; }
-    }
-    if ([code isEqualToString:@"iw"]) code = @"he";
-    NSString *localized = nil;
-    if (![code isEqualToString:@"en"]) {
-        NSString *path = [base pathForResource:code ofType:@"lproj"];
-        if (!path && [code isEqualToString:@"he"]) path = [base pathForResource:@"iw" ofType:@"lproj"];
-        localized = [[NSBundle bundleWithPath:path] localizedStringForKey:key value:nil table:nil];
-    }
-    if (!localized.length || [localized isEqualToString:key]) localized = [base localizedStringForKey:key value:key table:nil];
-    return localized;
-}
-
 static UIFont *LGClockLiteFooterFont(void) { return [UIFont systemFontOfSize:13 weight:UIFontWeightRegular]; }
 static CGFloat LGClockLiteFooterHeight(NSString *text, CGFloat width) {
     return ceil([text boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin
