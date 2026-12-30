@@ -7,6 +7,23 @@
 #import <unistd.h>
 #import <stdatomic.h>
 
+// CALayer.cornerCurve was introduced in iOS 13. Keep all access dynamic so
+// this file also compiles against an iOS 12 deployment target.
+static id LGCornerCurveValue(CALayer *layer) {
+    if (!layer) return @"circular";
+    if (@available(iOS 13.0, *)) {
+        return [layer valueForKey:@"cornerCurve"] ?: @"circular";
+    }
+    return @"circular";
+}
+
+static void LGSetCornerCurveValue(CALayer *layer, id value) {
+    if (!layer) return;
+    if (@available(iOS 13.0, *)) {
+        [layer setValue:(value ?: @"circular") forKey:@"cornerCurve"];
+    }
+}
+
 static const void *kLGOutsetKey = &kLGOutsetKey;
 static const void *kLGRadiusKey = &kLGRadiusKey;
 
@@ -585,7 +602,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     _nativeBlurView.frame = self.bounds;
     _nativeBlurView.layer.cornerRadius = self.layer.cornerRadius;
     _nativeBlurView.layer.maskedCorners = self.layer.maskedCorners;
-    _nativeBlurView.layer.cornerCurve = self.layer.cornerCurve;
+    LGSetCornerCurveValue(_nativeBlurView.layer, LGCornerCurveValue(self.layer));
     _nativeBlurView.clipsToBounds = YES;
     _nativeBlurView.blurRadius = radius;
     NSArray<CALayer *> *layers = self.layer.sublayers;
@@ -667,7 +684,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     if (CGRectEqualToRect(_darkEdgeLayer.frame, frame) &&
         _darkEdgeMask.cornerRadius == radius &&
         _darkEdgeMask.contentsScale == scale &&
-        [_darkEdgeMask.cornerCurve isEqualToString:self.layer.cornerCurve] &&
+        [LGCornerCurveValue(_darkEdgeMask) isEqual:LGCornerCurveValue(self.layer)] &&
         _darkEdgeCorners == self.layer.maskedCorners) {
         [CATransaction commit];
         return;
@@ -676,7 +693,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     _darkEdgeMask.frame = _darkEdgeLayer.bounds;
     _darkEdgeMask.contentsScale = scale;
     _darkEdgeMask.cornerRadius = radius;
-    _darkEdgeMask.cornerCurve = self.layer.cornerCurve;
+    LGSetCornerCurveValue(_darkEdgeMask, LGCornerCurveValue(self.layer));
     _darkEdgeCorners = self.layer.maskedCorners;
     _darkEdgeMask.maskedCorners = _darkEdgeCorners;
     [CATransaction commit];
@@ -702,8 +719,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     CGFloat maxRadius = MIN(CGRectGetWidth(shapeRect), CGRectGetHeight(shapeRect)) * 0.5;
     shapeRadius = MIN(shapeRadius, maxRadius);
     BOOL circle = shapeRadius >= maxRadius - 1.5 && maxRadius > 0.0;
-    if (circle && ![self.layer.cornerCurve isEqualToString:kCACornerCurveCircular])
-        self.layer.cornerCurve = kCACornerCurveCircular;
+    if (circle) LGSetCornerCurveValue(self.layer, @"circular");
     if (LGIsClockType(_lgFilterType)) return;
 
     LGGlassRimMode mode = [self lg_effectiveRimMode];
@@ -737,7 +753,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
         _edge.frame = shapeRect;
         _edge.cornerRadius = shapeRadius;
         _edge.maskedCorners = self.layer.maskedCorners;
-        _edge.cornerCurve = self.layer.cornerCurve;
+        LGSetCornerCurveValue(_edge, LGCornerCurveValue(self.layer));
         [CATransaction commit];
     }
     if (!glassRim) return;
@@ -750,7 +766,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     alpha = fmax(0.0, fmin(1.0, alpha));
 
     NSArray *inputs = @[ [NSValue valueWithCGRect:bounds], [NSValue valueWithCGRect:shapeRect], @(shapeRadius), @(alpha),
-                         @(scale), @(self.layer.maskedCorners), self.layer.cornerCurve ];
+                         @(scale), @(self.layer.maskedCorners), LGCornerCurveValue(self.layer) ];
     if ([inputs isEqual:_specularInputs]) return;
     _specularInputs = inputs;
 
@@ -774,7 +790,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
         mask.frame = (CGRect){CGPointZero, rim.size};
         mask.cornerRadius = MIN(MIN(CGRectGetWidth(rim), CGRectGetHeight(rim)) * 0.5, MAX(0.0, shapeRadius - inset));
         mask.maskedCorners = self.layer.maskedCorners;
-        mask.cornerCurve = self.layer.cornerCurve;
+        LGSetCornerCurveValue(mask, LGCornerCurveValue(self.layer));
     }
     if (ios27) {
         [self lg_layoutDarkEdge:shapeRect radius:shapeRadius];
@@ -866,7 +882,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
         layer.frame = bounds;
         layer.cornerRadius = cornerRadius;
         layer.maskedCorners = self.layer.maskedCorners;
-        layer.cornerCurve = self.layer.cornerCurve;
+        LGSetCornerCurveValue(layer, LGCornerCurveValue(self.layer));
         layer.masksToBounds = self.layer.masksToBounds;
         [CATransaction commit];
     }
@@ -911,7 +927,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     _simulatorTint.frame = shape;
     _simulatorTint.cornerRadius = radius;
     _simulatorTint.maskedCorners = self.layer.maskedCorners;
-    _simulatorTint.cornerCurve = self.layer.cornerCurve;
+    LGSetCornerCurveValue(_simulatorTint, LGCornerCurveValue(self.layer));
     [CATransaction commit];
     if (!_filterAttached) {
         _filterAttached = YES;
@@ -1042,7 +1058,7 @@ void LGInjectGlassIntoMaterialGroupType(UIView *mat, const void *assocKey,
     objc_setAssociatedObject(glass, kLGOutsetKey, [NSValue valueWithUIEdgeInsets:outset], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, kLGRadiusKey, @(cornerRadius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     LGResyncGlassGeometry(mat, assocKey);
-    glass.layer.cornerCurve   = kCACornerCurveContinuous;
+    LGSetCornerCurveValue(glass.layer, @"continuous");
     glass.layer.masksToBounds = YES;
 }
 
@@ -1090,7 +1106,7 @@ BOOL LGMaterialHasGlass(UIView *mat, const void *assocKey) {
     self.zoomView.center = self.center;
     self.zoomView.layer.cornerRadius = self.layer.cornerRadius;
     self.zoomView.layer.maskedCorners = self.layer.maskedCorners;
-    self.zoomView.layer.cornerCurve = self.layer.cornerCurve;
+    LGSetCornerCurveValue(self.zoomView.layer, LGCornerCurveValue(self.layer));
     self.zoomView.lgShapeRect = self.lgShapeRect;
     self.zoomView.lgShapeCornerRadius = self.lgShapeCornerRadius;
     CGRect shape = CGRectIsNull(self.lgShapeRect) ? self.bounds : self.lgShapeRect;
