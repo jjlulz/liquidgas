@@ -51,7 +51,9 @@ static UIImage *CreateExposureGlowImage(CGFloat diameter) {
         for (UIView *view in @[self.backgroundContainer, self.blurView, self.lgView, self.darkTintView]) {
             view.clipsToBounds = YES;
             view.layer.cornerRadius = frame.size.height / 2.0;
-            view.layer.cornerCurve = kCACornerCurveContinuous;
+            if (@available(iOS 13.0, *)) {
+                view.layer.cornerCurve = kCACornerCurveContinuous;
+            }
             if (view != self.backgroundContainer) [self.backgroundContainer addSubview:view];
         }
 
@@ -126,7 +128,9 @@ static UIImage *CreateRadialGlowImage(CGFloat diameter) {
         self.backgroundColor = [UIColor clearColor];
         self.clipsToBounds = YES;
         self.layer.cornerRadius = 28.0;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
+        if (@available(iOS 13.0, *)) {
+            self.layer.cornerCurve = kCACornerCurveContinuous;
+        }
         self.layer.masksToBounds = YES;
 
         CGFloat diameter = 360.0;
@@ -473,7 +477,9 @@ static void ASSCloseMenu(HNDRocker *rocker) {
     UIVisualEffectView *backdrop = [self ass_backdropView];
     backdrop.alpha = 1.0;
     backdrop.layer.cornerRadius = 28.0;
-    backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 13.0, *)) {
+        backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+    }
     backdrop.layer.masksToBounds = YES;
     [ASSLayoutMenuGlow(self, backdrop) resetGlowImmediately];
 }
@@ -504,7 +510,9 @@ static void ASSCloseMenu(HNDRocker *rocker) {
 
     UIVisualEffectView *backdrop = [self ass_backdropView];
     backdrop.layer.cornerRadius = self.bounds.size.height / 2.0;
-    backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 13.0, *)) {
+        backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+    }
     backdrop.clipsToBounds = YES;
 }
 

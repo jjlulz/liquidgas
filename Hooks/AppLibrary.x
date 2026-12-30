@@ -23,7 +23,9 @@ static void updateAppLibrarySearchMotion(UIView *view) {
     if (glow.superview != glass.superview) [glass.superview insertSubview:glow aboveSubview:glass];
     glow.frame = glass.frame;
     glow.layer.cornerRadius = glass.layer.cornerRadius;
-    glow.layer.cornerCurve = glass.layer.cornerCurve;
+    if (@available(iOS 13.0, *)) {
+        glow.layer.cornerCurve = glass.layer.cornerCurve;
+    }
     LGSetSurfaceGlow(view, glow);
 }
 

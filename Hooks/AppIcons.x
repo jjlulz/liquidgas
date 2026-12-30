@@ -46,7 +46,9 @@ static void LGUpdateAppIconGlass(UIView *imageView) {
         if (!glass) return;
         glass.userInteractionEnabled = NO;
         glass.autoresizingMask = UIViewAutoresizingNone;
-        glass.layer.cornerCurve = kCACornerCurveContinuous;
+        if (@available(iOS 13.0, *)) {
+            glass.layer.cornerCurve = kCACornerCurveContinuous;
+        }
         glass.layer.masksToBounds = YES;
         objc_setAssociatedObject(imageView, kLGAppIconGlassKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!sLGAppIconGlasses) sLGAppIconGlasses = [NSHashTable weakObjectsHashTable];
