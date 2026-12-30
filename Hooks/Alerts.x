@@ -156,14 +156,18 @@ static void LGAlertInstallNativeGlass(UIAlertController *controller) {
     LGInstallSurfaceMotion(chrome, chrome, ^BOOL { return LGAlertsEnabled(); });
     glass.frame = chrome.bounds;
     glass.layer.cornerRadius = 35.0;
-    glass.layer.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 13.0, *)) {
+        glass.layer.cornerCurve = kCACornerCurveContinuous;
+    }
     glass.layer.masksToBounds = YES;
     LGVibranceGlowView *glow = objc_getAssociatedObject(chrome, kLGAlertGlowKey);
     if (!glow) {
         glow = [[LGVibranceGlowView alloc] initWithFrame:chrome.bounds];
         glow.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         glow.layer.cornerRadius = glass.layer.cornerRadius;
-        glow.layer.cornerCurve = kCACornerCurveContinuous;
+        if (@available(iOS 13.0, *)) {
+            glow.layer.cornerCurve = kCACornerCurveContinuous;
+        }
         [chrome insertSubview:glow aboveSubview:glass];
         objc_setAssociatedObject(chrome, kLGAlertGlowKey, glow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -176,7 +180,10 @@ static void LGAlertInstallNativeGlass(UIAlertController *controller) {
 
 static BOOL LGAlertColorLooksRed(UIColor *color, UITraitCollection *traits) {
     if (!color) return NO;
-    UIColor *resolved = [color resolvedColorWithTraitCollection:traits];
+    UIColor *resolved = color;
+    if (@available(iOS 13.0, *)) {
+        resolved = [color resolvedColorWithTraitCollection:traits];
+    }
     CGFloat hue = 0.0, saturation = 0.0, brightness = 0.0, alpha = 0.0;
     if ([resolved getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha])
         return saturation > 0.35 && brightness > 0.35 && (hue < 0.08 || hue > 0.92);
@@ -215,7 +222,11 @@ static void LGAlertStyleActionLabel(UILabel *label, UIView *representation) {
     UIView *background = objc_getAssociatedObject(representation, kLGAlertActionBackgroundKey);
     CGFloat centerOffset = background ? CGRectGetMidX(background.frame) - CGRectGetMidX(representation.bounds) : 0.0;
     label.transform = CGAffineTransformMakeTranslation(centerOffset, 0.0);
-    UIColor *color = LGAlertActionLabelIsDestructive(label, representation) ? UIColor.systemRedColor : UIColor.labelColor;
+    BOOL destructive = LGAlertActionLabelIsDestructive(label, representation);
+    UIColor *color = destructive ? UIColor.systemRedColor : UIColor.blackColor;
+    if (@available(iOS 13.0, *)) {
+        color = destructive ? UIColor.systemRedColor : UIColor.labelColor;
+    }
     label.alpha = 1.0;
     label.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;
     label.tintColor = label.textColor = label.highlightedTextColor = color;
@@ -370,7 +381,9 @@ static void LGAlertStyleActionRepresentation(UIView *representation) {
     if (!background) {
         background = [[UIView alloc] initWithFrame:CGRectZero];
         background.userInteractionEnabled = NO;
-        background.layer.cornerCurve = kCACornerCurveContinuous;
+        if (@available(iOS 13.0, *)) {
+            background.layer.cornerCurve = kCACornerCurveContinuous;
+        }
         [representation insertSubview:background atIndex:0];
         objc_setAssociatedObject(representation, kLGAlertActionBackgroundKey,
                                  background, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -540,7 +553,7 @@ static void LGAlertHideSeparatorIfNeeded(UIView *separator) {
 }
 
 %new
-- (void)lg_alertActionHoverChanged:(UIHoverGestureRecognizer *)gesture {
+- (void)lg_alertActionHoverChanged:(UIGestureRecognizer *)gesture {
     if (!LGAlertViewIsStyled((UIView *)self)) return;
     BOOL active = gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged;
     LGAlertSetActionHighlighted((UIView *)self, active, 0.08);
@@ -574,11 +587,13 @@ static void LGAlertHideSeparatorIfNeeded(UIView *separator) {
         objc_setAssociatedObject(view, kLGAlertActionPressGestureKey, press,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (!objc_getAssociatedObject(view, kLGAlertActionHoverGestureKey)) {
-        UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(lg_alertActionHoverChanged:)];
-        hover.delegate = (id<UIGestureRecognizerDelegate>)self;
-        [view addGestureRecognizer:hover];
-        objc_setAssociatedObject(view, kLGAlertActionHoverGestureKey, hover, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (@available(iOS 13.0, *)) {
+        if (!objc_getAssociatedObject(view, kLGAlertActionHoverGestureKey)) {
+            UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(lg_alertActionHoverChanged:)];
+            hover.delegate = (id<UIGestureRecognizerDelegate>)self;
+            [view addGestureRecognizer:hover];
+            objc_setAssociatedObject(view, kLGAlertActionHoverGestureKey, hover, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
     LGAlertStyleActionRepresentation(view);
 }
