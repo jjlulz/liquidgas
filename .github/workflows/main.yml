@@ -1,4 +1,4 @@
-name: iOS 12 rootful build
+name: iOS 12 rootful build (Ubuntu)
 
 on:
   push:
@@ -9,10 +9,25 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            make \
+            perl \
+            python3 \
+            git \
+            ca-certificates \
+            xz-utils \
+            dpkg-dev \
+            fakeroot \
+            ldid
 
       - name: Install Theos
         uses: actions/checkout@v4
@@ -21,22 +36,27 @@ jobs:
           path: theos
           submodules: recursive
 
-      - name: Install SDK and tools
+      - name: Install iPhoneOS SDK
         run: |
           git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks-tmp
           git -C sdks-tmp sparse-checkout set iPhoneOS16.5.sdk
-          mkdir -p theos/sdks
-          mv sdks-tmp/iPhoneOS16.5.sdk theos/sdks/
-          brew install ldid make
+          mkdir -p "$THEOS/sdks"
+          mv sdks-tmp/iPhoneOS16.5.sdk "$THEOS/sdks/"
+          rm -rf sdks-tmp
+        env:
+          THEOS: ${{ github.workspace }}/theos
+
+      - name: Configure Theos
+        run: |
           echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/theos/bin" >> "$GITHUB_PATH"
 
-      - name: Build iOS 12 package (arm64, no backboardd)
-        run:  make clean package FINALPACKAGE=1
+      - name: Build SpringBoard tweak (iOS 12, arm64; no backboardd)
+        run: make clean package FINALPACKAGE=1
 
-      - name: Upload package
+      - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
-          name: liquidass-ios12-rootful
+          name: liquidass-ios12-springboard-ubuntu
           path: packages/ios12/*.deb
           if-no-files-found: error
