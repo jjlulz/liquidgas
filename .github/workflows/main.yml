@@ -1,105 +1,72 @@
-name: iOS 12 rootful build (Ubuntu)
+name: Build LiquidAss (iOS 12)
 
 on:
   push:
-    branches: [main]
+    branches: [ main, master ]
   pull_request:
-    branches: [main]
+    branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    # Keep the runner label that you said works for your setup.
+    runs-on: xcode-27
+
     steps:
-      - name: Checkout project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            make \
-            perl \
-            python3 \
-            git \
-            curl \
-            ca-certificates \
-            xz-utils \
-            dpkg-dev \
-            fakeroot \
-            libplist-dev \
-            libssl-dev \
-            pkg-config
-
-      - name: Build and install ldid (Ubuntu)
-        run: |
-          git clone --depth=1 https://github.com/ProcursusTeam/ldid.git ldid-src
-          make -C ldid-src -j"$(nproc)"
-          sudo install -m 0755 ldid-src/ldid /usr/local/bin/ldid
-          ldid --version || ldid -h >/dev/null
-
-      - name: Install Theos
-        uses: actions/checkout@v4
-        with:
-          repository: theos/theos
-          path: theos
-          submodules: recursive
-
-      - name: Install Linux iOS cross-toolchain
+        shell: bash
         run: |
           set -euo pipefail
-          TOOLCHAIN_URL="https://github.com/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma"
-          curl -fL "$TOOLCHAIN_URL" -o /tmp/linux-ios-toolchain.tar.lzma
-          mkdir -p "$THEOS/toolchain/linux/iphone"
-          TMP_TOOLCHAIN="$(mktemp -d)"
-          # This release is a tar archive with legacy LZMA compression.
-          # Let GNU tar detect/decompress it; do not pipe it through xz.
-          tar -xf /tmp/linux-ios-toolchain.tar.lzma -C "$TMP_TOOLCHAIN"
+          brew update
+          brew install ldid dpkg xz
 
-          if [ -d "$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain" ]; then
-            TOOLCHAIN_ROOT="$TMP_TOOLCHAIN/ios-arm64e-clang-toolchain"
-          else
-            TOOLCHAIN_ROOT="$TMP_TOOLCHAIN"
-          fi
-
-          cp -a "$TOOLCHAIN_ROOT/." "$THEOS/toolchain/linux/iphone/"
-
-          # The release names the compiler clang-10, while Theos invokes clang.
-          if [ ! -e "$THEOS/toolchain/linux/iphone/bin/clang" ] && [ -x "$THEOS/toolchain/linux/iphone/bin/clang-10" ]; then
-            ln -s clang-10 "$THEOS/toolchain/linux/iphone/bin/clang"
-          fi
-          if [ ! -e "$THEOS/toolchain/linux/iphone/bin/clang++" ] && [ -x "$THEOS/toolchain/linux/iphone/bin/clang++-10" ]; then
-            ln -s clang++-10 "$THEOS/toolchain/linux/iphone/bin/clang++"
-          fi
-
-          rm -rf "$TMP_TOOLCHAIN" /tmp/linux-ios-toolchain.tar.lzma
-          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
-          "$THEOS/toolchain/linux/iphone/bin/clang" --version
-        env:
-          THEOS: ${{ github.workspace }}/theos
-
-      - name: Install iPhoneOS SDK
+      - name: Install Theos
+        shell: bash
         run: |
-          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks-tmp
-          git -C sdks-tmp sparse-checkout set iPhoneOS16.5.sdk
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+
+      - name: Install iPhoneOS 16.5 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_REPO="$RUNNER_TEMP/theos-sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$SDK_REPO"
+          test -d "$SDK_REPO/iPhoneOS16.5.sdk"
           mkdir -p "$THEOS/sdks"
-          mv sdks-tmp/iPhoneOS16.5.sdk "$THEOS/sdks/"
-          rm -rf sdks-tmp
-        env:
-          THEOS: ${{ github.workspace }}/theos
+          rm -rf "$THEOS/sdks/iPhoneOS16.5.sdk"
+          cp -R "$SDK_REPO/iPhoneOS16.5.sdk" "$THEOS/sdks/"
+          test -d "$THEOS/sdks/iPhoneOS16.5.sdk"
 
-      - name: Configure Theos
+      - name: Verify toolchain and SDK
+        shell: bash
         run: |
-          echo "THEOS=$GITHUB_WORKSPACE/theos" >> "$GITHUB_ENV"
-          echo "$GITHUB_WORKSPACE/theos/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          test -x "$THEOS/toolchain/Xcode.xctoolchain/usr/bin/clang" || \
+            test -x "$(xcrun --find clang)"
+          xcrun --find clang
+          test -d "$THEOS/sdks/iPhoneOS16.5.sdk"
+          command -v ldid
+          command -v dpkg-deb
 
-      - name: Build SpringBoard tweak (iOS 12, arm64; no backboardd)
-        run: make clean package FINALPACKAGE=1
+      - name: Build package
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean package FINALPACKAGE=1
 
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
-          name: liquidass-ios12-springboard-ubuntu
+          name: liquidass-ios12-deb
           path: packages/ios12/*.deb
           if-no-files-found: error
